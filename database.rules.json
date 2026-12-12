@@ -1,0 +1,24 @@
+{
+  "rules": {
+    "rooms": {
+      "$room": {
+        ".validate": "$room.length <= 40",
+        "rolls": {
+          ".read": true,
+          ".indexOn": ["ts"],
+          "$id": {
+            ".write": "!data.exists() && newData.exists()",
+            ".validate": "newData.hasChildren(['name', 'color', 'expr', 'dice', 'total', 'seed', 'ts']) && newData.child('name').isString() && newData.child('name').val().length <= 24 && newData.child('expr').isString() && newData.child('expr').val().length <= 80 && newData.child('total').isNumber() && newData.child('seed').isNumber() && newData.child('ts').val() == now"
+          }
+        },
+        "people": {
+          ".read": true,
+          "$pid": {
+            ".write": true,
+            ".validate": "newData.hasChildren(['name', 'color']) && newData.child('name').isString() && newData.child('name').val().length <= 24"
+          }
+        }
+      }
+    }
+  }
+}
