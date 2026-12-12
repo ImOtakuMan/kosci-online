@@ -1216,7 +1216,13 @@ function openMonster(o) {
   const full = withNpc(o);
   if (!full.m) { toast("Ten BN nie ma statystyk. Dodaj go z bestiariusza, żeby mieć jego kartę."); return; }
   const win = openMonsterCard(full, {
-    targets: () => combat.order.filter((x) => x.uid && x.uid !== session.uid).map((x) => ({ uid: x.uid, name: x.name })),
+    // cele: najpierw gracze z kolejki walki, potem reszta graczy w sesji; własna postać GM na końcu
+    targets: () => {
+      const inFight = new Set(combat.order.filter((x) => x.uid).map((x) => x.uid));
+      const all = Object.entries(session.members || {}).filter(([uid]) => !(session.kicked && session.kicked[uid]))
+        .map(([uid, m]) => ({ uid, name: (m.char || m.player || "Gracz") + (uid === session.uid ? " (Ty)" : inFight.has(uid) ? "" : " (poza walką)"), rank: uid === session.uid ? 2 : inFight.has(uid) ? 0 : 1 }));
+      return all.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name, "pl"));
+    },
     test: async (t, diffId) => {
       ensureAudio();
       const dm = W.difficulty(diffId)[2];
