@@ -24,6 +24,7 @@ Kampanie, w których się gra, są na ekranie startowym („Wejdź”). „Wyjd�
 - Każde pole zapisuje się samo, pole po polu, więc GM i gracz mogą pisać jednocześnie.
 - Postać z biblioteki i jej karta w kampanii są trzymane razem w obie strony: zmiany z sesji (także GM) trafiają do biblioteki i na odwrót. Wygrywa nowsza wersja karty.
 - Kartę otwiera przycisk „Karta postaci” albo kliknięcie portretu. Okno da się przesuwać, zmieniać jego rozmiar i zwijać na pasek u dołu.
+- Okienko **Obrażenia** (strona 1): walka bez broni (BS) i każda broń z karty z polem obrażeń w zapisie podręcznika, np. „+BS+4”. Przycisk „⚔ Atak” rzuca jawnie k10 i dodaje te obrażenia (w kronice „Obrażenia: Topór (1k10+6)”).
 
 ## Testy
 
@@ -60,6 +61,10 @@ Tryby rzutu:
 Wyniki losuje przeglądarka, a reguły bazy pilnują, kto co czyta. Rozstrzyganie po stronie serwera wymagałoby planu Blaze i Cloud Functions.
 
 ## Komunikacja
+
+- Prośba GM o test wyskakuje graczowi jako duża karta na środku ekranu (nad oknami kart), z sygnałem rogu i migającym tytułem karty przeglądarki. „Później” zwija ją do paska nad stołem.
+- Przerzut „Przerzuć od razu (GM się zgodził)” rzuca natychmiast, bez pytania GM; drugi przycisk przerzuca za Punkt Szczęścia.
+- Pole pisania czatu i wiadomości prywatnych zajmuje całą szerokość panelu, rozmówcy są w rzędzie u góry.
 
 - Panel z prawej ma zakładki: **Rzuty**, **Czat**, **Prywatne**, **System**.
 - Prywatne wiadomości: GM pisze do jednego albo kilku graczy, gracz tylko do GM. Prawy przycisk na portrecie → „Wyślij prywatną wiadomość”. Nowa wiadomość daje cichy dźwięk i kopertę z licznikiem przy portrecie nadawcy.

@@ -510,6 +510,7 @@ export function sanitizeRoll(raw, id) {
     portrait: String(raw.portrait || "").slice(0, 40),
     rr: String(raw.rr || "").slice(0, 40), // przerzut: id poprzedniego rzutu
     fortune: !!raw.fortune, // przerzut za Punkt Szczęścia
+    label: String(raw.label || "").slice(0, 60), // opis zwykłego rzutu, np. „Obrażenia: Miecz”
     skin: String(raw.skin || "classic").slice(0, 24),
     expr: String(raw.expr || "").slice(0, 80),
     dice,

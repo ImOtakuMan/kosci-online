@@ -11,7 +11,7 @@ import { TABLES, tableById, paintTable, textureReady, loadTexture } from "./tabl
 import { system } from "./systems/index.js";
 import { ensureAudio, getSettings, setSettings, luckySound, unluckySound, messageSound, turnSound } from "./sound.js";
 import { portraitURL } from "./portraits.js";
-import { h, $, toast, confirmBox, popMenu } from "./ui/dom.js";
+import { h, $, toast, confirmBox, popMenu, crownSVG } from "./ui/dom.js";
 import { askCharacter, charTile } from "./ui/character.js";
 import { playerCard, sortedMembers, setPlayerActions } from "./ui/players.js";
 import { createTray } from "./ui/tray.js";
@@ -338,6 +338,7 @@ function route() {
 }
 
 function closeSession() {
+  flashTitle("");
   if (rolls) rolls.close();
   if (statuses) statuses.stop();
   if (combat) combat.stop();
@@ -593,6 +594,7 @@ function openSheetWindow(uid) {
         onField: (p, val) => store.field(p, val).catch((e) => toast("Nie zapisano: " + e.message, "err")),
         onList: (n, arr) => store.list(n, arr).catch((e) => toast("Nie zapisano: " + e.message, "err")),
         onTest: (t) => onSheetTest(uid, t),
+        onDamage: uid === session.uid ? (d) => rollDamage(d) : null,
         testHint: uid === session.uid ? "Kliknij, by wykonać test" : "Kliknij, by zlecić test graczowi",
       });
       holder.replaceChildren(v.sheet.el);
@@ -626,6 +628,17 @@ async function openLibrarySheet(id) {
     } else sheet.update(rec);
     win.setTitle("Postać: " + (rec.name || "Bezimienny"));
   });
+}
+
+// Atak z okienka obrażeń: k10 + obrażenia broni (Bonus Siły + broń), jawnie dla wszystkich.
+async function rollDamage(d) {
+  if (!session || !rolls) return;
+  if (view !== "session") { toast("Rzuca się przy stole."); return; }
+  ensureAudio();
+  const base = Math.max(-99, Math.min(99, Math.round(d.base) || 0));
+  const expr = "1k10" + (base > 0 ? "+" + base : base < 0 ? String(base) : "");
+  try { await rolls.send(expr, "public", { label: "Obrażenia: " + d.label }); }
+  catch (e) { toast("Nie udało się rzucić: " + e.message, "err"); }
 }
 
 // Kliknięcie cechy/umiejętności: własna karta → test, cudza (GM) → zlecenie testu.
@@ -699,7 +712,7 @@ async function rerollTest(roll) {
     h("p", { class: "muted", text: "Poprzedni wynik zostaje w kronice. Zasady 4 ed.: Punkt Szczęścia pozwala przerzucić nieudany test." }),
     h("div", { class: "row end wrap" },
       h("button", { type: "button", class: "btn", onclick: () => dlg.close() }, "Anuluj"),
-      h("button", { type: "button", class: "btn", onclick: () => go(false) }, "Bez kosztu (za zgodą GM)"),
+      h("button", { type: "button", class: "btn", onclick: () => go(false) }, "Przerzuć od razu (GM się zgodził)"),
       h("button", { type: "button", class: "btn primary", disabled: fortune > 0 ? null : true, onclick: () => go(true) },
         "Za Punkt Szczęścia (masz " + fortune + ")")));
   dlg.addEventListener("close", () => dlg.remove());
@@ -721,6 +734,7 @@ function requestDesc(r) {
 }
 
 const seenRequests = new Set();
+const laterRequests = new Set(); // prośby zwinięte do paska nad stołem
 function renderRequests() {
   const box = $("requests");
   if (!session) return;
@@ -730,16 +744,49 @@ function renderRequests() {
   for (const [id, r] of mine) {
     if (seenRequests.has(id)) continue;
     seenRequests.add(id);
-    if (fb.serverNow() - (r.ts || 0) < 60000) { messageSound(); comms && comms.system("Mistrz Gry prosi Cię o test: " + requestDesc(r), "request"); }
+    if (fb.serverNow() - (r.ts || 0) < 60000) { turnSound(); comms && comms.system("Mistrz Gry prosi Cię o test: " + requestDesc(r), "request"); }
   }
+  // Prośba do mnie: duża karta na środku stołu (nie da się jej przeoczyć) i migający tytuł karty przeglądarki.
+  const overlay = $("requestOverlay");
+  const big = mine.filter(([id]) => !laterRequests.has(id));
+  overlay.replaceChildren(...big.map(([id, r]) => {
+    const d = W.difficultyOf(r);
+    const mode = requestMode(r);
+    return h("div", { class: "req-card" },
+      h("div", { class: "req-crown" }, crownSVG()),
+      h("small", { class: "req-kicker", text: "Mistrz Gry prosi o test" }),
+      h("strong", { class: "req-title", text: r.label }),
+      h("div", { class: "req-tags" },
+        d ? h("span", { text: d[1] + " " + signed(d[2]) }) : null,
+        r.mod ? h("span", { text: "modyfikator " + signed(r.mod) }) : null,
+        mode !== "public" ? h("span", { text: MODES[mode][0] }) : null,
+        r.grp ? h("span", { text: "test grupowy" }) : null,
+        r.opp ? h("span", { text: "test przeciwstawny" }) : null),
+      h("button", { type: "button", class: "btn primary req-roll", onclick: (e) => { e.currentTarget.disabled = true; performRequest(id, r); } }, "🎲 Rzuć k100"),
+      h("button", { type: "button", class: "btn small ghost req-later", onclick: () => { laterRequests.add(id); renderRequests(); } }, "Później (zwiń nad stół)"));
+  }));
+  overlay.hidden = !big.length;
+  flashTitle(mine.length ? "🎲 Test od GM!" : "");
   box.replaceChildren(
-    ...mine.map(([id, r]) => h("div", { class: "request mine" },
+    ...mine.filter(([id]) => laterRequests.has(id)).map(([id, r]) => h("div", { class: "request mine" },
       h("span", {}, "Mistrz Gry prosi o test: ", h("b", { text: requestDesc(r) })),
       h("button", { type: "button", class: "btn small primary", onclick: (e) => { e.currentTarget.disabled = true; performRequest(id, r); } }, "Rzuć k100"))),
     ...gmOpen.map(([id, r]) => h("div", { class: "request" },
       h("span", {}, "Czekam na test: ", h("b", { text: r.toName || "gracz" }), " — " + requestDesc(r)),
       h("button", { type: "button", class: "btn small ghost", onclick: () => session.closeRequest(id, "") }, "Odwołaj"))));
   box.hidden = !box.children.length;
+}
+
+// Miga tytułem karty przeglądarki, dopóki czeka prośba o test (widać ją też z innej karty).
+let titleTimer = 0;
+let baseTitle = "";
+function flashTitle(text) {
+  if (!baseTitle) baseTitle = document.title;
+  clearInterval(titleTimer);
+  titleTimer = 0;
+  if (!text) { document.title = baseTitle; return; }
+  let on = false;
+  titleTimer = setInterval(() => { on = !on; document.title = on ? text : baseTitle; }, 900);
 }
 
 // Jedno kliknięcie: wartość z karty gracza, trudność, modyfikator i tryb narzucone przez GM.

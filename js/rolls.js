@@ -151,6 +151,7 @@ export class RollService extends EventTarget {
     };
     if (me.portrait && !me.noChar) out.portrait = me.portrait;
     if (parsed.target) out.target = parsed.target;
+    if (extra && extra.label) out.label = String(extra.label).slice(0, 60);
     if (extra && extra.test) {
       out.test = cleanTest(extra.test);
       out.skill = out.test.target || 1;
@@ -160,7 +161,7 @@ export class RollService extends EventTarget {
     return out;
   }
 
-  // mode: public | private | hidden. extra: { test, rr, fortune }.
+  // mode: public | private | hidden. extra: { test, rr, fortune, label }.
   async send(expr, mode, extra) {
     const parsed = parseExpr(expr);
     const { db } = this.fb;

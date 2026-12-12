@@ -123,6 +123,33 @@ export function charValue(d, k) {
 }
 export const bonus = (v) => Math.floor(v / 10);
 
+// Obrażenia broni z karty: pole „Obrażenia” jak w podręczniku, np. „+BS+4”, „BS+3”, „+5”.
+// BS (albo SB) to Bonus Siły. Zwraca { base, sb, add } albo null, gdy pola nie da się odczytać.
+export function weaponDamage(d, text) {
+  const sb = bonus(charValue(d, "S"));
+  const s = String(text || "").toUpperCase().replace(/\s+/g, "").replace(/−/g, "-");
+  if (!s) return null;
+  const withSB = /BS|SB/.test(s);
+  const rest = s.replace(/\+?(BS|SB)/g, "");
+  if (rest && !/^[+-]?\d+$/.test(rest)) return null;
+  const add = rest ? parseInt(rest, 10) : 0;
+  return { base: (withSB ? sb : 0) + add, sb: withSB ? sb : 0, add };
+}
+
+// Lista do okienka obrażeń: walka bez broni (BS+0) i każda broń z karty.
+export function damageList(d) {
+  const sb = bonus(charValue(d, "S"));
+  const out = [{ name: "Bez broni (pięści)", base: sb, how: "BS " + sb }];
+  d.weapons.forEach((w) => {
+    const r = weaponDamage(d, w.dmg);
+    if (!w.name && !w.dmg) return;
+    out.push(r
+      ? { name: w.name || "Broń", base: r.base, how: (r.sb ? "BS " + r.sb : "") + (r.add ? (r.sb ? (r.add > 0 ? " + " : " − ") + Math.abs(r.add) : String(r.add)) : r.sb ? "" : "0") }
+      : { name: w.name || "Broń", base: null, how: "nie rozumiem „" + w.dmg + "”" });
+  });
+  return out;
+}
+
 // Wartości liczone na karcie (nie wpisuje się ich ręcznie).
 export function derived(d) {
   const ch = Object.fromEntries(CHARS.map(([k]) => [k, charValue(d, k)]));
