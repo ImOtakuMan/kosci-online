@@ -285,3 +285,12 @@ dialog input {
   .top { padding: 10px 12px; gap: 10px; }
   .top-right { margin-left: 0; }
 }
+
+@media (max-width: 600px) {
+  .table-frame { padding: 8px; border-radius: 14px; }
+  .banner { top: 12px; padding: 4px 12px; gap: 6px; }
+  .banner .what { display: none; }
+  .banner .total { font-size: 18px; }
+  .die-btn { flex-basis: 60px; padding: 8px 4px 6px; }
+  .die-btn svg { width: 30px; height: 30px; }
+}
