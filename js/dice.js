@@ -340,6 +340,75 @@ const PIPS = {
   6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]],
 };
 
+// Korpus kości rysowany raz na (skórka, kształt, ziarno, rozmiar) i potem tylko obracany.
+// Dzięki temu bogate wzory (marmur, galaktyka, brokat) nie spowalniają animacji.
+const bodyCache = new Map();
+function dieBody(skin, sides, r, seed) {
+  const R = Math.max(8, Math.round(r));
+  const key = skin.id + "|" + sides + "|" + seed + "|" + R;
+  let b = bodyCache.get(key);
+  if (b) return b;
+  if (bodyCache.size > 400) bodyCache.clear();
+  const half = Math.ceil(R * 1.2) + 3;
+  const c = document.createElement("canvas");
+  c.width = c.height = half * 2;
+  const ctx = c.getContext("2d");
+  ctx.translate(half, half);
+  const grad = ctx.createRadialGradient(-R * 0.4, -R * 0.5, R * 0.1, 0, 0, R * 1.3);
+  grad.addColorStop(0, skin.fill[0]);
+  grad.addColorStop(0.55, skin.fill[1]);
+  grad.addColorStop(1, skin.fill[2]);
+  pathShape(ctx, sides, R);
+  ctx.fillStyle = grad;
+  ctx.fill();
+  // wzór skórki (marmur, słoje, runy, pęknięcia...) przycięty do kształtu
+  if (skin.pattern) {
+    ctx.save();
+    pathShape(ctx, sides, R);
+    ctx.clip();
+    drawPattern(ctx, skin, sides, R, seed);
+    ctx.restore();
+  }
+  // faza: jasna krawędź od światła, ciemna od cienia
+  ctx.save();
+  pathShape(ctx, sides, R);
+  ctx.clip();
+  const bev = ctx.createLinearGradient(-R, -R, R, R);
+  bev.addColorStop(0, "rgba(255,255,255," + (skin.bevel ?? 0.38) + ")");
+  bev.addColorStop(0.5, "rgba(255,255,255,0)");
+  bev.addColorStop(1, "rgba(0,0,0," + (skin.bevelDark ?? 0.42) + ")");
+  ctx.lineWidth = R * 0.22;
+  ctx.strokeStyle = bev;
+  pathShape(ctx, sides, R);
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.lineWidth = Math.max(1.2, R * (skin.edgeWidth || 0.06));
+  ctx.strokeStyle = skin.edge;
+  pathShape(ctx, sides, R);
+  ctx.stroke();
+  ctx.lineWidth = Math.max(0.8, R * 0.035);
+  ctx.strokeStyle = skin.facet;
+  facetLines(ctx, sides, R);
+  // połysk i mały odblask
+  ctx.save();
+  pathShape(ctx, sides, R);
+  ctx.clip();
+  ctx.fillStyle = skin.shine || "rgba(255,255,255,0.18)";
+  ctx.beginPath();
+  ctx.ellipse(-R * 0.35, -R * 0.55, R * 0.55, R * 0.25, -0.5, 0, Math.PI * 2);
+  ctx.fill();
+  const sp = ctx.createRadialGradient(-R * 0.42, -R * 0.5, 0, -R * 0.42, -R * 0.5, R * 0.16);
+  sp.addColorStop(0, "rgba(255,255,255," + (skin.spark ?? 0.55) + ")");
+  sp.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = sp;
+  ctx.fillRect(-R, -R, R, R);
+  ctx.restore();
+  b = { canvas: c, half, r: R };
+  bodyCache.set(key, b);
+  return b;
+}
+
 // opts: { label, shape, skin, squash, alpha, glow, settled, seed }
 export function drawDie(ctx, x, y, r, ang, opts) {
   const sides = opts.shape;
@@ -366,42 +435,11 @@ export function drawDie(ctx, x, y, r, ang, opts) {
     ctx.shadowColor = opts.glow || skin.glow;
     ctx.shadowBlur = r * (opts.glow ? 0.9 : 0.5);
   }
-  const grad = ctx.createRadialGradient(-r * 0.4, -r * 0.5, r * 0.1, 0, 0, r * 1.3);
-  grad.addColorStop(0, skin.fill[0]);
-  grad.addColorStop(0.55, skin.fill[1]);
-  grad.addColorStop(1, skin.fill[2]);
-  pathShape(ctx, sides, r);
-  ctx.fillStyle = grad;
-  ctx.fill();
+  // korpus kości (wypełnienie, wzór, krawędzie, faza, połysk) z pamięci podręcznej
+  const body = dieBody(skin, sides, r, opts.seed || 1);
+  const k = r / body.r;
+  ctx.drawImage(body.canvas, -body.half * k, -body.half * k, body.half * 2 * k, body.half * 2 * k);
   ctx.shadowBlur = 0;
-
-  // wzór skórki (słoje, runy, pęknięcia...) przycięty do kształtu
-  if (skin.pattern) {
-    ctx.save();
-    pathShape(ctx, sides, r);
-    ctx.clip();
-    drawPattern(ctx, skin, sides, r, opts.seed || 1);
-    ctx.restore();
-  }
-
-  ctx.lineWidth = Math.max(1.2, r * (skin.edgeWidth || 0.06));
-  ctx.strokeStyle = skin.edge;
-  pathShape(ctx, sides, r);
-  ctx.stroke();
-
-  ctx.lineWidth = Math.max(0.8, r * 0.035);
-  ctx.strokeStyle = skin.facet;
-  facetLines(ctx, sides, r);
-
-  // połysk
-  ctx.save();
-  pathShape(ctx, sides, r);
-  ctx.clip();
-  ctx.fillStyle = skin.shine || "rgba(255,255,255,0.18)";
-  ctx.beginPath();
-  ctx.ellipse(-r * 0.35, -r * 0.55, r * 0.55, r * 0.25, -0.5, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
 
   const label = opts.label;
   if (sides === 6 && opts.settled && PIPS[label]) {

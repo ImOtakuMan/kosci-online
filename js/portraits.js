@@ -12,6 +12,10 @@ export const RACES = [
       { id: "human-m2", sex: "m", src: "portraits/human-m2.jpg", look: { hair: "hood", beard: "moustache" } },
       { id: "human-f1", sex: "f", src: "portraits/human-f1.jpg", look: { hair: "long" } },
       { id: "human-f2", sex: "f", src: "portraits/human-f2.jpg", look: { hair: "bun", scar: true } },
+      { id: "human-m3", sex: "m", src: "portraits/human-m3.jpg", look: { hair: "short", beard: "stubble", scar: true } },
+      { id: "human-m4", sex: "m", src: "portraits/human-m4.jpg", look: { hair: "hood", beard: "moustache" } },
+      { id: "human-f3", sex: "f", src: "portraits/human-f3.jpg", look: { hair: "long" } },
+      { id: "human-f4", sex: "f", src: "portraits/human-f4.jpg", look: { hair: "bun", scar: true } },
     ],
   },
   {
@@ -21,6 +25,8 @@ export const RACES = [
       { id: "dwarf-m2", sex: "m", src: "portraits/dwarf-m2.jpg", look: { hair: "helm", beard: "forked" } },
       { id: "dwarf-f1", sex: "f", src: "portraits/dwarf-f1.jpg", look: { hair: "braids" } },
       { id: "dwarf-f2", sex: "f", src: "portraits/dwarf-f2.jpg", look: { hair: "helm" } },
+      { id: "dwarf-m3", sex: "m", src: "portraits/dwarf-m3.jpg", look: { hair: "bald", beard: "long", braid: true } },
+      { id: "dwarf-f3", sex: "f", src: "portraits/dwarf-f3.jpg", look: { hair: "braids" } },
     ],
   },
   {
@@ -30,6 +36,8 @@ export const RACES = [
       { id: "high-elf-m2", sex: "m", src: "portraits/high-elf-m2.jpg", look: { hair: "tied" } },
       { id: "high-elf-f1", sex: "f", src: "portraits/high-elf-f1.jpg", look: { hair: "long", circlet: true } },
       { id: "high-elf-f2", sex: "f", src: "portraits/high-elf-f2.jpg", look: { hair: "tied" } },
+      { id: "high-elf-m3", sex: "m", src: "portraits/high-elf-m3.jpg", look: { hair: "long", circlet: true } },
+      { id: "high-elf-f3", sex: "f", src: "portraits/high-elf-f3.jpg", look: { hair: "tied" } },
     ],
   },
   {
@@ -39,6 +47,8 @@ export const RACES = [
       { id: "wood-elf-m2", sex: "m", src: "portraits/wood-elf-m2.jpg", look: { hair: "wild", paint: true } },
       { id: "wood-elf-f1", sex: "f", src: "portraits/wood-elf-f1.jpg", look: { hair: "wild", leaves: true } },
       { id: "wood-elf-f2", sex: "f", src: "portraits/wood-elf-f2.jpg", look: { hair: "hood", paint: true } },
+      { id: "wood-elf-m3", sex: "m", src: "portraits/wood-elf-m3.jpg", look: { hair: "wild", paint: true } },
+      { id: "wood-elf-f3", sex: "f", src: "portraits/wood-elf-f3.jpg", look: { hair: "wild", leaves: true } },
     ],
   },
   {
@@ -48,6 +58,8 @@ export const RACES = [
       { id: "halfling-m2", sex: "m", src: "portraits/halfling-m2.jpg", look: { hair: "curly", hat: true } },
       { id: "halfling-f1", sex: "f", src: "portraits/halfling-f1.jpg", look: { hair: "curly", scarf: true } },
       { id: "halfling-f2", sex: "f", src: "portraits/halfling-f2.jpg", look: { hair: "bun" } },
+      { id: "halfling-m3", sex: "m", src: "portraits/halfling-m3.jpg", look: { hair: "curly" } },
+      { id: "halfling-f3", sex: "f", src: "portraits/halfling-f3.jpg", look: { hair: "curly", scarf: true } },
     ],
   },
 ];

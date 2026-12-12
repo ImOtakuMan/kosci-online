@@ -100,8 +100,9 @@ Nowy system to nowy moduł z tymi samymi funkcjami (`blank`, `normalize`, `deriv
 
 ## Portrety i skórki
 
-- Rasy i portrety: `js/portraits.js`, obrazy w `portraits/` (3:4, szkic w przygaszonych kolorach).
-- Skórki kości: `js/skins.js` (m.in. drewniane, kamienne, żelazne, mosiężne, z kości zwierzęcej).
+- Rasy i portrety: `js/portraits.js`, obrazy w `portraits/` (3:4, szkic w przygaszonych kolorach), 32 portrety: po 6–8 na rasę.
+- Skórki kości: `js/skins.js`, 28 zestawów (m.in. drewniane, kamienne, marmur, onyks, gwiezdny pył, lawa, opal, bursztyn, złote żyły, patyna). Pole `mix` to kolory wzorów mieszanych, `pattern` może być listą wzorów (marmur, wir, przejście po skosie, galaktyka, brokat, lawa, opal, żyły, dym, patyna, błyskawica). Ciało kości rysuje się raz do pamięci podręcznej (`dieBody` w `js/dice.js`) z fazowaną krawędzią i odblaskiem.
+- Znaki na środku stołów: obrazy w `assets/stol/znaki/` (kompas, kometa, młot, kowadło, liście, gwiazda), barwione polem `emblemColor` stołu; gdy obraz się nie wczyta, znak rysuje się w kodzie (`EMBLEMS` w `js/tables.js`).
 - Stoły: `js/tables.js` (rysowane w kodzie; „Skórzana mata” i „Dębowy blat” z tekstur).
 - Motyw „Karczma”: `motyw.css` i osobne pliki w `assets/stol/` (drewno, skóra, pergamin, narożnik, rama portretu, ozdoby, ikony w `ikony/`). Grafiki z ChatGPT; inny wygląd to podmiana zmiennych na górze `motyw.css`.
 
