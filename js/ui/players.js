@@ -33,6 +33,7 @@ export function playerCard(session, uid, m, variant, rollingUid) {
       h("strong", { class: "char", text: m.char || "Bezimienny" }),
       h("span", { class: "who", text: m.player + (uid === session.uid ? " (ty)" : "") }),
       variant === "lobby" ? h("span", { class: "race", text: raceName(m.race) + (isGM ? " · Mistrz Gry" : "") }) : null,
+      variant === "table" && !m.noChar && actions.hpBar ? actions.hpBar(uid, m) : null,
       variant === "table" && !m.noChar && actions.statusStrip ? actions.statusStrip(uid, m) : null),
     variant === "lobby" && !isGM
       ? h("span", { class: "ready-seal " + (m.ready ? "on" : ""), title: m.ready ? "Gotów" : "Jeszcze się szykuje" }, m.ready ? "Gotów" : "…")
@@ -44,7 +45,7 @@ export function playerCard(session, uid, m, variant, rollingUid) {
 }
 
 // Akcje dostarczane przez app.js (np. otwarcie karty postaci).
-const actions = { openSheet: null, unread: () => 0, canMessage: () => false, message: null, statusStrip: null, openStatus: null };
+const actions = { hpBar: null, openSheet: null, unread: () => 0, canMessage: () => false, message: null, statusStrip: null, openStatus: null };
 export function setPlayerActions(a) { Object.assign(actions, a); }
 
 // Koperta przy portrecie: nieprzeczytane prywatne wiadomości od tego gracza.

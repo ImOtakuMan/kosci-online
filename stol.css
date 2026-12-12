@@ -424,3 +424,13 @@
 .hit-card .hit-icon { font-size: 42px; line-height: 1; color: #8f1d14; }
 .hit-card .req-title { color: #8f1d14; }
 .hit-help { margin: 6px 0 10px; font-size: 14px; max-width: 320px; text-align: center; }
+
+/* ---- pasek Żywotności przy portrecie ---- */
+.hp-bar { position: relative; display: block; width: 100%; height: 16px; margin: 3px 0 2px; padding: 0; border: 1px solid #6b4a1a; border-radius: 8px; background: rgba(30, 15, 5, 0.6); overflow: hidden; cursor: pointer; }
+.hp-bar i { position: absolute; left: 0; top: 0; bottom: 0; transition: width .4s; }
+.hp-bar span { position: relative; display: block; font-size: 11px; line-height: 14px; color: #fff6e0; text-shadow: 0 1px 2px #000; font-weight: 700; text-align: center; }
+.hp-bar.down { border-color: #b3241a; animation: hpPulse 1.2s ease-in-out infinite; }
+@keyframes hpPulse { 50% { box-shadow: 0 0 8px #e0402c; } }
+.hit-crit { color: #b3241a; font-weight: 700; }
+.wounds-dialog .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+.wounds-dialog .btn.ghost { color: #4a3520; border-color: #8a6a3e; }

@@ -29,10 +29,12 @@ import { openGroupTest, openOpposedTest, openGmNotes, summaryWindow } from "./ui
 import { StatusStore, statusStrip, openStatusDialog } from "./ui/status.js";
 import { CombatStore, openCombatSetup, renderCombatBar } from "./ui/combat.js";
 import { Bestiary } from "./bestiary.js";
+import { WoundStore, woundsFrom } from "./wounds.js";
 import { openBestiary, openMonsterCard } from "./ui/bestiary.js";
 
 let fb = null;
-let bestiary = null; // potwory Mistrza Gry (users/{uid}/bestiary)
+let bestiary = null;
+let wounds = null; // Żywotność postaci przy stole (swoja; GM wszystkich) // potwory Mistrza Gry (users/{uid}/bestiary)
 let account = null;
 let library = null;
 let session = null;
@@ -348,6 +350,7 @@ function closeSession() {
   if (statuses) statuses.stop();
   stopRerollAsks();
   stopHits();
+  if (wounds) { wounds.stop(); wounds = null; }
   if (combat) combat.stop();
   statuses = null;
   combat = null;
@@ -828,8 +831,9 @@ function renderRequests() {
     h("small", { class: "req-kicker", text: x.from + " trafia Cię" + (x.weapon ? " (" + x.weapon + ")" : "") }),
     h("strong", { class: "req-title", text: x.dmg + " obrażeń" }),
     x.loc ? h("div", { class: "req-tags" }, h("span", { text: "Lokacja: " + x.loc })) : null,
-    h("p", { class: "hit-help", text: "Odejmij Bonus Wytrzymałości i Punkty Pancerza" + (x.loc ? " z lokacji „" + x.loc + "”" : "") + ", a resztę odejmij od Żywotności." }),
-    h("button", { type: "button", class: "btn primary req-roll", onclick: () => fb.db.remove(session.ref("hits/" + id)).catch(() => {}) }, "Rozumiem"))),
+    ...hitPreview(x),
+    h("button", { type: "button", class: "btn primary req-roll", onclick: (e) => { e.currentTarget.disabled = true; acceptHit(id, x); } }, "Przyjmij obrażenia"),
+    h("button", { type: "button", class: "btn small ghost req-later", onclick: () => fb.db.remove(session.ref("hits/" + id)).catch(() => {}) }, "Zamknij bez zmian (np. udany unik)"))),
   ...big.map(([id, r]) => {
     const d = W.difficultyOf(r);
     const mode = requestMode(r);
@@ -1085,6 +1089,7 @@ function afterSettle(roll, animated) {
 
 function renderSeats() {
   if (view !== "session") return;
+  if (wounds) wounds.sync();
   $("seats").replaceChildren(...sortedMembers(session).map(([uid, m]) => playerCard(session, uid, m, "table", rollingUid)));
   $("endBtn").hidden = !session.isGM;
   $("tableBtn").hidden = !session.isGM;
@@ -1193,6 +1198,9 @@ function startCombatAndStatus() {
   });
   combat.start();
   startHits();
+  wounds = new WoundStore(fb, session);
+  wounds.addEventListener("change", () => { if (view === "session") renderSeats(); renderRequests(); });
+  wounds.sync();
 }
 
 // Karta potwora z kolejki walki (tylko GM). Wszystkie rzuty potwora są prywatne (gracze ich nie widzą);
@@ -1268,6 +1276,58 @@ function startHits() {
     renderRequests();
   }, () => {});
 }
+// Szybka zmiana Żywotności z paska przy portrecie.
+function openWoundsDialog(uid, m) {
+  const i = wounds && wounds.get(uid);
+  if (!i) return;
+  const amt = h("input", { type: "number", min: "1", max: "99", value: "1", class: "npc-wound-in" });
+  const apply = (sign) => {
+    const n = Math.max(0, Math.round(Number(amt.value) || 0));
+    if (!n) return;
+    const cur = wounds.get(uid).cur;
+    wounds.setCur(uid, cur + sign * n).catch((e) => toast("Nie zapisano: " + e.message, "err"));
+  };
+  const dlg = h("dialog", { class: "parchment-dialog wounds-dialog" },
+    h("h2", { text: "Żywotność: " + (m.char || m.player) }),
+    h("p", { class: "muted", text: "Maksimum " + i.max + " (z karty postaci). Bonus Wytrzymałości " + i.BWt + "." }),
+    h("div", { class: "row" }, amt,
+      h("button", { type: "button", class: "btn danger", onclick: () => apply(-1) }, "− Rany"),
+      h("button", { type: "button", class: "btn", onclick: () => apply(1) }, "+ Leczenie"),
+      h("button", { type: "button", class: "btn ghost", onclick: () => wounds.setCur(uid, i.max).catch(() => {}) }, "Pełna")),
+    h("div", { class: "row end" }, h("button", { type: "button", class: "btn primary", onclick: () => dlg.close() }, "Gotowe")));
+  const upd = () => { const x = wounds && wounds.get(uid); if (x) dlg.querySelector("h2").textContent = "Żywotność: " + (m.char || m.player) + " — " + x.cur + " / " + x.max; };
+  wounds.addEventListener("change", upd);
+  dlg.addEventListener("close", () => { if (wounds) wounds.removeEventListener("change", upd); dlg.remove(); });
+  document.body.append(dlg);
+  upd();
+  dlg.showModal();
+}
+
+function hitPreview(x) {
+  const i = wounds && wounds.get(session.uid);
+  if (!i) return [h("p", { class: "hit-help", text: "Odejmij Bonus Wytrzymałości i Punkty Pancerza" + (x.loc ? " z lokacji „" + x.loc + "”" : "") + ", a resztę od Żywotności." })];
+  const r = woundsFrom(i, x.dmg, x.loc);
+  return [h("p", { class: "hit-help" },
+    x.dmg + " − " + i.BWt + " BWt − " + r.ap + " PP" + (x.loc ? " (" + x.loc + ")" : "") + " = ", h("b", { text: r.wounds + " ran" }),
+    h("br"), "Żywotność " + i.cur + " → ", h("b", { text: r.left + " / " + i.max }),
+    r.left <= 0 ? h("span", { class: "hit-crit", text: " · rana krytyczna!" }) : null)];
+}
+
+// Gracz przyjmuje trafienie: obrażenia − BWt − PP z lokacji (co najmniej 1) schodzą z Obecnej Żywotności.
+async function acceptHit(id, x) {
+  const i = wounds && wounds.get(session.uid);
+  if (!i) { toast("Nie widzę Twojej karty postaci. Odejmij Żywotność ręcznie."); return; }
+  const r = woundsFrom(i, x.dmg, x.loc);
+  try {
+    await wounds.setCur(session.uid, r.left);
+    await fb.db.remove(session.ref("hits/" + id));
+    const msg = x.from + ": " + x.dmg + " − " + i.BWt + " BWt − " + r.ap + " PP = " + r.wounds + " ran. Żywotność " + r.left + " / " + i.max + ".";
+    if (comms) comms.system(msg, "request");
+    if (r.left <= 0) toast("Żywotność 0! Rana krytyczna" + (r.over ? " (nadmiar " + r.over + ")" : "") + " — powiedz Mistrzowi Gry.", "err");
+    else toast("Przyjęto " + r.wounds + " ran. Zostało " + r.left + " / " + i.max + ".");
+  } catch (e) { toast("Nie zapisano: " + e.message, "err"); }
+}
+
 function stopHits() { if (hitsUnsub) hitsUnsub(); hitsUnsub = null; hits = {}; }
 
 function renderCombat() {
@@ -1419,6 +1479,16 @@ $("soundBtn").addEventListener("click", openSettings);
 
 setPlayerActions({
   openSheet: (uid) => openSheetWindow(uid),
+  // pasek Żywotności pod portretem: tylko własny, GM widzi wszystkie
+  hpBar: (uid, m) => {
+    const i = wounds && wounds.get(uid);
+    if (!i) return null;
+    const pct = i.cur / i.max;
+    const bar = h("button", { type: "button", class: "hp-bar" + (i.cur <= 0 ? " down" : ""), title: "Żywotność " + i.cur + " / " + i.max + " (widzisz " + (uid === session.uid ? "Ty i Mistrz Gry" : "tylko Ty jako Mistrz Gry") + "). Kliknij, by zmienić.", onclick: (e) => { e.stopPropagation(); openWoundsDialog(uid, m); } },
+      h("i", { style: "width:" + Math.round(pct * 100) + "%;background:" + (pct > 0.5 ? "#5e9a2e" : pct > 0.25 ? "#d9a62a" : "#b3241a") }),
+      h("span", { text: "♥ " + i.cur + " / " + i.max }));
+    return bar;
+  },
   statusStrip: (uid, m) => (statuses ? statusStrip(statuses, uid, () => openStatusDialog(statuses, uid, m.char || m.player)) : null),
   openStatus: (uid, m) => statuses && openStatusDialog(statuses, uid, m.char || m.player),
   unread: (uid) => (messages ? messages.unreadFrom(uid) : 0),
