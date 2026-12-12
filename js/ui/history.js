@@ -38,7 +38,7 @@ export function luckOfRoll(roll) {
 }
 
 export function testName(roll) {
-  if (!roll.test && !roll.skill) return "";
+  if (!roll.test && !roll.skill) return roll.label ? roll.label + " (" + roll.expr + ")" : "";
   if (roll.test && roll.test.secret) return "Ukryty test";
   return (roll.test && roll.test.label) || "Test k100";
 }

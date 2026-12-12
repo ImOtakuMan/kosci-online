@@ -209,3 +209,12 @@
   .s-ch { font-size: 12px; }
   .win { left: 1vw !important; width: 98vw !important; top: 50px !important; height: calc(100vh - 60px) !important; }
 }
+
+/* okienko obrażeń */
+.s-dmg-list { display: flex; flex-direction: column; gap: 4px; }
+.s-dmg-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 34px auto; align-items: center; gap: 6px; padding: 3px 4px; border-bottom: 1px dotted rgba(74, 50, 32, 0.35); }
+.s-dmg-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.s-dmg-how { font-size: 12px; color: #5a4630; white-space: nowrap; }
+.s-dmg-val { font: 700 20px var(--title); text-align: center; color: #7a1a10; }
+.s-dmg-roll { white-space: nowrap; }
+.s-dmg-hint { margin: 6px 0 0; font-size: 12px; color: #5a4630; }

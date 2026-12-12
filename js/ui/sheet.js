@@ -25,7 +25,7 @@ function set(obj, path, v) {
 }
 
 // opts: { record: {name, portrait, data}, editable, portraitURL(id), onField(path, v), onList(name, arr),
-//         onTest({key,label,value}) | null, testHint: string }
+//         onTest({key,label,value}) | null, onDamage({label, base}) | null, testHint: string }
 export function createSheet(opts) {
   let rec = { ...opts.record, data: W.normalize(opts.record.data) };
   const editable = !!opts.editable;
@@ -112,6 +112,24 @@ export function createSheet(opts) {
       h("tr", {}, h("th", { text: "Rozwinięcia" }), ...W.CHARS.map(([k]) => h("td", {}, field("ch." + k + ".a", { num: true })))),
       h("tr", { class: "cur" }, h("th", { text: "Aktualna" }), ...W.CHARS.map(([k]) => h("td", {}, testCell("ch:" + k, (x) => x.ch[k]))))));
 
+  // Okienko obrażeń: Bonus Siły + broń z karty, a obok przycisk ataku (k10 + te obrażenia).
+  const damageList = h("div", { class: "s-dmg-list" });
+  const damageBox = box("Obrażenia", damageList,
+    h("p", { class: "s-dmg-hint", text: "Atak: k10 + obrażenia (Bonus Siły + broń). Broń dopisuje się w zakładce „Ekwipunek i magia”, np. obrażenia „+BS+4”." }));
+  function renderDamage() {
+    const rows = W.damageList(rec.data);
+    const key = JSON.stringify(rows);
+    if (damageList._key === key) return;
+    damageList._key = key;
+    damageList.replaceChildren(...rows.map((r) => h("div", { class: "s-dmg-row" },
+      h("span", { class: "s-dmg-name", text: r.name }),
+      h("span", { class: "s-dmg-how", text: r.how }),
+      h("b", { class: "s-dmg-val", text: r.base === null ? "?" : String(r.base) }),
+      opts.onDamage && r.base !== null
+        ? h("button", { type: "button", class: "btn small s-dmg-roll", title: "Rzuć k10 + " + r.base, onclick: () => opts.onDamage({ label: r.name, base: r.base }) }, "⚔ Atak")
+        : null)));
+  }
+
   const side = h("div", { class: "s-side" },
     box("Szybkość",
       h("div", { class: "s-row3" },
@@ -131,7 +149,8 @@ export function createSheet(opts) {
       h("div", { class: "s-row3" },
         lab("Aktualne", field("xp.cur", { num: true })),
         lab("Wydane", field("xp.spent", { num: true })),
-        lab("Suma", calc((x) => x.xpTotal)))));
+        lab("Suma", calc((x) => x.xpTotal)))),
+    damageBox);
 
   const half = Math.ceil(W.BASIC_SKILLS.length / 2);
   const skillTable = (rows) => h("table", { class: "s-skills" },
@@ -253,6 +272,7 @@ export function createSheet(opts) {
   }
 
   function refreshDerived() {
+    renderDamage();
     const x = W.derived(rec.data);
     for (const [el, fn] of derivedEls) {
       if (!el.isConnected && root.isConnected) continue; // pomiń stare komórki z przebudowanych list
