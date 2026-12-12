@@ -1,0 +1,69 @@
+// Karty graczy: portret, imię postaci, gracz, status połączenia, korona GM, gotowość.
+// Używane w lobby (duże karty) i przy stole (panele po boku). Kliknięcie otwiera menu GM.
+
+import { h, crownSVG, popMenu, confirmBox, toast } from "./dom.js";
+import { portraitURL, raceName } from "../portraits.js";
+
+const STATUS_TEXT = { online: "online", reconnecting: "łączy się ponownie", offline: "offline" };
+
+export function sortedMembers(session) {
+  return Object.entries(session.members).sort((a, b) => {
+    if (a[0] === session.meta?.gm) return -1;
+    if (b[0] === session.meta?.gm) return 1;
+    return (a[1].joinedAt || 0) - (b[1].joinedAt || 0);
+  });
+}
+
+// variant: "lobby" | "table"
+export function playerCard(session, uid, m, variant, rollingUid) {
+  const isGM = session.meta?.gm === uid;
+  const status = session.statusOf(uid);
+  const card = h("div", {
+    class: ["player", variant, isGM ? "is-gm" : "", uid === session.uid ? "is-me" : "", rollingUid === uid ? "rolling" : "", status].join(" "),
+    dataset: { uid },
+    tabindex: "0",
+    title: (m.char || m.player) + " — " + STATUS_TEXT[status],
+  },
+    h("div", { class: "portrait-frame" },
+      h("img", { src: portraitURL(m.portrait), alt: "", draggable: "false" }),
+      isGM ? crownSVG() : null,
+      h("span", { class: "dot " + status, title: STATUS_TEXT[status] })),
+    h("div", { class: "player-text" },
+      h("strong", { class: "char", text: m.char || "Bezimienny" }),
+      h("span", { class: "who", text: m.player + (uid === session.uid ? " (ty)" : "") }),
+      variant === "lobby" ? h("span", { class: "race", text: raceName(m.race) + (isGM ? " · Mistrz Gry" : "") }) : null),
+    variant === "lobby" && !isGM
+      ? h("span", { class: "ready-seal " + (m.ready ? "on" : ""), title: m.ready ? "Gotów" : "Jeszcze się szykuje" }, m.ready ? "Gotów" : "…")
+      : null);
+  card.addEventListener("click", () => openPlayerMenu(session, uid, m, card));
+  card.addEventListener("keydown", (e) => { if (e.key === "Enter") openPlayerMenu(session, uid, m, card); });
+  return card;
+}
+
+function openPlayerMenu(session, uid, m, anchor) {
+  const items = [];
+  if (session.isGM && uid !== session.uid) {
+    items.push({
+      label: "Przekaż status GM",
+      onclick: async () => {
+        if (!(await confirmBox("Przekazać rolę Mistrza Gry graczowi " + m.player + "?", "Przekaż"))) return;
+        session.transferGM(uid).then(() => toast("Mistrzem Gry jest teraz " + m.player)).catch((e) => toast(e.message, "err"));
+      },
+    });
+    items.push({
+      label: "Usuń z lobby",
+      danger: true,
+      onclick: async () => {
+        if (!(await confirmBox("Usunąć " + m.player + " z lobby? Nie da się już wrócić tym linkiem.", "Usuń"))) return;
+        session.kick(uid).catch((e) => toast(e.message, "err"));
+      },
+    });
+  }
+  if (!session.isGM && uid === session.meta?.gm && session.canClaimGM()) {
+    items.push({
+      label: "Przejmij rolę GM (GM nieobecny)",
+      onclick: () => session.claimGM().then(() => toast("Masz teraz rolę Mistrza Gry")).catch(() => toast("Nie udało się przejąć roli", "err")),
+    });
+  }
+  if (items.length) popMenu(anchor, items);
+}

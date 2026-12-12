@@ -1,0 +1,211 @@
+// Lobby i sesja: członkowie, gotowość, obecność online, rola GM, start i koniec sesji.
+// Źródłem prawdy jest baza: reguły (database.rules.json) pilnują, kto może co zmienić,
+// a ten moduł tylko odzwierciedla stan i wysyła prośby o zmiany.
+
+const CODE_CHARS = "abcdefghjkmnpqrstuvwxyz23456789";
+export const RECONNECT_MS = 60000; // tyle po rozłączeniu gracz jest „łączy się ponownie”
+export const GM_CLAIM_MS = 120000; // po tylu ms nieobecności GM inni mogą przejąć rolę
+
+export function normalizeCode(code) {
+  return String(code || "").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 24);
+}
+
+export function randomCode() {
+  const buf = new Uint32Array(5);
+  crypto.getRandomValues(buf);
+  return [...buf].map((n) => CODE_CHARS[n % CODE_CHARS.length]).join("");
+}
+
+export class Session extends EventTarget {
+  constructor(fb, code) {
+    super();
+    this.fb = fb;
+    this.code = normalizeCode(code);
+    this.uid = fb.uid;
+    this.meta = null;
+    this.members = {};
+    this.presence = {};
+    this.kicked = {};
+    this.connected = false;
+    this.loaded = { meta: false, members: false };
+    this.unsubs = [];
+    this.path = "lobbies/" + this.code;
+  }
+
+  get isGM() { return !!this.meta && this.meta.gm === this.uid; }
+  get me() { return this.members[this.uid] || null; }
+  get state() { return (this.meta && this.meta.state) || "lobby"; }
+
+  ref(p) { return this.fb.ref(this.path + (p ? "/" + p : "")); }
+
+  emit(type, detail) { this.dispatchEvent(new CustomEvent(type, { detail })); }
+
+  // Wchodzi do lobby: zakłada je, gdy nie istnieje (wtedy ja jestem GM), i zapisuje moją postać.
+  async join(profile) {
+    const { db } = this.fb;
+    const metaSnap = await db.get(this.ref("meta"));
+    const kickedSnap = await db.get(this.ref("kicked/" + this.uid));
+    if (kickedSnap.exists()) throw new Error("GM usunął Cię z tego lobby.");
+    const memberSnap = await db.get(this.ref("members/" + this.uid));
+    const existing = memberSnap.val();
+    const member = {
+      player: profile.player,
+      char: profile.char || "",
+      race: profile.race,
+      portrait: profile.portrait,
+      skin: profile.skin || "classic",
+      ready: existing ? !!existing.ready : false,
+      joinedAt: existing && existing.joinedAt ? existing.joinedAt : this.fb.TS(),
+    };
+    if (!metaSnap.exists()) {
+      await db.update(this.fb.ref(""), {
+        [this.path + "/meta"]: { gm: this.uid, state: "lobby", createdAt: this.fb.TS() },
+        [this.path + "/members/" + this.uid]: member,
+      });
+    } else {
+      await db.set(this.ref("members/" + this.uid), member);
+    }
+    this.subscribe();
+    // czekamy na pierwszy stan lobby i własną kartę, żeby widok miał z czego się zbudować
+    await new Promise((resolve) => {
+      const check = () => {
+        if (this.loaded.meta && this.loaded.members && this.me) {
+          this.removeEventListener("change", check);
+          resolve();
+        }
+      };
+      this.addEventListener("change", check);
+      check();
+    });
+    return this;
+  }
+
+  // Czy jestem już w tym lobby (np. po odświeżeniu strony)?
+  async existingMember() {
+    const snap = await this.fb.db.get(this.ref("members/" + this.uid));
+    return snap.val();
+  }
+
+  subscribe() {
+    const { db } = this.fb;
+    const on = (p, fn) => this.unsubs.push(db.onValue(this.ref(p), fn, (e) => this.emit("error", e)));
+    on("meta", (s) => {
+      const prev = this.meta;
+      this.meta = s.val();
+      this.loaded.meta = true;
+      if (prev && this.meta && prev.state !== this.meta.state) this.emit("statechange", this.meta.state);
+      if (prev && this.meta && prev.gm !== this.meta.gm) this.emit("gmchange", this.meta.gm);
+      this.maybeClaimAbandonedGM();
+      this.emit("change");
+    });
+    on("members", (s) => {
+      const hadMe = !!this.members[this.uid];
+      this.members = s.val() || {};
+      this.loaded.members = true;
+      if (hadMe && !this.members[this.uid]) this.emit("removed");
+      this.maybeClaimAbandonedGM();
+      this.emit("change");
+    });
+    on("presence", (s) => { this.presence = s.val() || {}; this.emit("change"); });
+    on("kicked/" + this.uid, (s) => { if (s.exists()) this.emit("kicked"); });
+
+    const meRef = this.ref("presence/" + this.uid);
+    this.unsubs.push(db.onValue(this.fb.ref(".info/connected"), (s) => {
+      this.connected = s.val() === true;
+      if (this.connected) {
+        db.onDisconnect(meRef).set({ online: false, at: this.fb.TS() });
+        db.set(meRef, { online: true, at: this.fb.TS() });
+      }
+      this.emit("change");
+    }));
+    // statusy „łączy się ponownie” / „offline” zależą od czasu, więc odświeżamy co kilka sekund
+    this.ticker = setInterval(() => this.emit("change"), 5000);
+  }
+
+  // Status połączenia gracza: online, reconnecting albo offline.
+  statusOf(uid) {
+    if (uid === this.uid) return this.connected ? "online" : "reconnecting";
+    const p = this.presence[uid];
+    if (!p) return "offline";
+    if (p.online) return "online";
+    return this.fb.serverNow() - (p.at || 0) < RECONNECT_MS ? "reconnecting" : "offline";
+  }
+
+  gmAbsentFor() {
+    if (!this.meta || !this.meta.gm || this.isGM) return 0;
+    if (!this.members[this.meta.gm]) return Infinity;
+    const p = this.presence[this.meta.gm];
+    if (!p || p.online) return 0;
+    return this.fb.serverNow() - (p.at || 0);
+  }
+
+  canClaimGM() {
+    return !!this.me && this.gmAbsentFor() > GM_CLAIM_MS;
+  }
+
+  // GM opuścił lobby na dobre (nie jest już członkiem): rolę bierze pierwszy, kto to zauważy.
+  maybeClaimAbandonedGM() {
+    if (!this.loaded.meta || !this.loaded.members || !this.meta || !this.me) return;
+    if (this.meta.gm && !this.members[this.meta.gm] && !this.claiming) {
+      this.claiming = true;
+      this.fb.db.set(this.ref("meta/gm"), this.uid).catch(() => {}).finally(() => (this.claiming = false));
+    }
+  }
+
+  claimGM() { return this.fb.db.set(this.ref("meta/gm"), this.uid); }
+
+  transferGM(uid) { return this.fb.db.set(this.ref("meta/gm"), uid); }
+
+  updateMe(patch) {
+    if (!this.me) return Promise.resolve();
+    return this.fb.db.update(this.ref("members/" + this.uid), patch);
+  }
+
+  setReady(ready) { return this.updateMe({ ready: !!ready }); }
+
+  startSession() {
+    return this.fb.db.update(this.ref("meta"), { state: "session", startedAt: this.fb.TS() });
+  }
+
+  // Koniec sesji: wszyscy wracają do lobby, gotowość się zeruje, historia zostaje.
+  async endSession() {
+    const upd = { [this.path + "/meta/state"]: "lobby", [this.path + "/meta/endedAt"]: this.fb.TS() };
+    for (const uid of Object.keys(this.members)) upd[this.path + "/members/" + uid + "/ready"] = false;
+    return this.fb.db.update(this.fb.ref(""), upd);
+  }
+
+  kick(uid) {
+    return this.fb.db.update(this.fb.ref(""), {
+      [this.path + "/kicked/" + uid]: true,
+      [this.path + "/members/" + uid]: null,
+    });
+  }
+
+  // Najlepszy następca GM: najpierw gracze online, potem najdłużej obecni.
+  successor() {
+    const order = { online: 0, reconnecting: 1, offline: 2 };
+    return Object.entries(this.members)
+      .filter(([uid]) => uid !== this.uid)
+      .sort((a, b) => order[this.statusOf(a[0])] - order[this.statusOf(b[0])] || (a[1].joinedAt || 0) - (b[1].joinedAt || 0))
+      .map(([uid]) => uid)[0];
+  }
+
+  async leave() {
+    const { db } = this.fb;
+    if (this.isGM) {
+      const next = this.successor();
+      if (next) await this.transferGM(next).catch(() => {});
+    }
+    const meRef = this.ref("presence/" + this.uid);
+    await db.onDisconnect(meRef).cancel().catch(() => {});
+    await db.remove(meRef).catch(() => {});
+    await db.remove(this.ref("members/" + this.uid)).catch(() => {});
+    this.close();
+  }
+
+  close() {
+    this.unsubs.forEach((u) => u());
+    this.unsubs = [];
+    clearInterval(this.ticker);
+  }
+}
