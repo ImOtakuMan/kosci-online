@@ -279,7 +279,7 @@
 .cond-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; }
 .cond-row { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 6px; color: #2a1a0c; }
 .cond-row:not(.on) .cond-ico { filter: saturate(.55) brightness(.92); }
-.status-dialog .muted, .combat-dialog .muted { color: #5a4630; }
+.status-dialog .muted { color: #5a4630; }
 .status-dialog h3 { color: #4a2a10; }
 .cond-row.on { opacity: 1; background: rgba(120, 40, 20, 0.12); box-shadow: inset 0 0 0 1px rgba(120, 60, 20, 0.35); }
 .cond-row .cond-ico { width: 34px; height: 34px; }
@@ -294,36 +294,6 @@
 .crit-add { display: grid; grid-template-columns: 1.2fr .8fr 1.6fr auto; gap: 6px; align-items: center; }
 @media (max-width: 760px) { .cond-grid { grid-template-columns: 1fr; } .crit-add { grid-template-columns: 1fr; } }
 
-/* ---- Kolejka walki ---- */
-.combat-bar { display: flex; align-items: center; gap: 10px; padding: 6px 10px; margin-bottom: 8px; border-radius: 8px; }
-.combat-round { display: flex; flex-direction: column; align-items: center; flex: none; color: #f3d77f; font-family: var(--title, serif); line-height: 1; }
-.combat-round small { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; opacity: .8; }
-.combat-round b { font-size: 24px; }
-.combat-chips { display: flex; gap: 6px; overflow-x: auto; flex: 1; min-width: 0; position: relative; padding: 4px 2px; scrollbar-width: thin; scrollbar-color: rgba(201,162,63,.5) transparent; }
-.combat-chip { position: relative; display: flex; align-items: center; gap: 6px; flex: none; padding: 3px 10px 3px 3px; border-radius: 22px; background: rgba(20, 12, 6, 0.55); border: 1px solid rgba(201, 162, 63, 0.35); color: #eadfc8; transition: transform .2s, box-shadow .2s; }
-.combat-chip img, .combat-chip .npc-token { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; object-position: center 20%; flex: none; }
-.npc-token { display: inline-grid; place-items: center; background: radial-gradient(circle at 40% 35%, #6b4b2a, #2a1a0c); color: #f3d77f; font: 700 15px var(--title, serif); border: 1px solid #8a6a32; }
-.combat-chip .name { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
-.combat-chip .init { font-size: 12px; color: #f3d77f; opacity: .85; }
-.combat-chip.done { opacity: .5; }
-.combat-chip.current { border-color: #f3d77f; background: rgba(120, 80, 20, 0.7); box-shadow: 0 0 0 2px rgba(243, 215, 127, 0.5), 0 0 14px rgba(243, 200, 90, 0.55); transform: translateY(-1px); }
-.combat-chip.me .name { font-weight: 700; }
-.combat-chip.current.me { animation: turn-pulse 1.4s ease-in-out infinite; }
-@keyframes turn-pulse { 50% { box-shadow: 0 0 0 3px rgba(243, 215, 127, 0.8), 0 0 22px rgba(255, 210, 90, 0.9); } }
-.chip-x { position: absolute; top: -5px; right: -5px; width: 16px; height: 16px; padding: 0; border-radius: 50%; border: 1px solid #8a6a32; background: #2a1a0c; color: #eadfc8; font-size: 9px; line-height: 14px; cursor: pointer; display: none; }
-.combat-chip:hover .chip-x { display: block; }
-.combat-ctl { display: flex; gap: 4px; flex: none; }
-
-.combat-dialog { max-width: 620px; }
-.combat-setup-list { display: flex; flex-direction: column; gap: 4px; max-height: 45vh; overflow-y: auto; margin-bottom: 8px; }
-.combat-row { display: flex; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 6px; }
-.combat-row:hover { background: rgba(120, 80, 30, 0.1); }
-.combat-row img, .combat-row .npc-token { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; object-position: center 20%; }
-.combat-row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.combat-row input[type="number"] { width: 64px; }
-.npc-add { display: flex; gap: 6px; align-items: center; margin-bottom: 10px; }
-.npc-add input[type="text"] { flex: 1; }
-.npc-add input[type="number"] { width: 64px; }
 .player.table .status-strip { justify-content: center; max-width: 124px; }
 
 /* ---- szersze pole pisania: tekst na całą szerokość panelu, przycisk pod spodem ---- */
@@ -363,67 +333,6 @@
 @keyframes req-glow { 50% { box-shadow: 0 0 0 2px #2a1a0c, 0 14px 40px rgba(0, 0, 0, 0.7), 0 0 70px rgba(255, 210, 90, 0.85); } }
 .req-later { margin-top: 2px; color: #5a4630; }
 
-/* ---- bestiariusz ---- */
-.best-body { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 14px; height: 100%; color: var(--parch-ink); }
-.best-side { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; padding-right: 4px; border-right: 1px dotted rgba(74, 50, 32, 0.4); }
-.best-group { display: flex; flex-direction: column; gap: 3px; }
-.best-item { display: flex; align-items: center; gap: 8px; padding: 4px 6px; text-align: left; border: 1px solid transparent; border-radius: 6px; background: rgba(255, 250, 235, 0.35); color: var(--parch-ink); cursor: pointer; font: inherit; }
-.best-item:hover { background: rgba(201, 154, 60, 0.18); }
-.best-item.on { border-color: var(--gold); background: rgba(201, 154, 60, 0.28); }
-.best-item .npc-token { width: 30px; height: 30px; flex: none; }
-.best-item-text { display: flex; flex-direction: column; min-width: 0; }
-.best-item-text small { font-size: 12px; color: #5a4630; }
-.best-editor { min-width: 0; overflow-y: auto; padding-right: 6px; }
-.best-empty h3 { margin-top: 0; }
-.best-head { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; margin-bottom: 8px; }
-.best-head.three { grid-template-columns: repeat(3, 1fr); }
-.best-head input { width: 100%; box-sizing: border-box; }
-.best-ch { width: 100%; margin-bottom: 8px; }
-.best-ch input { width: 100%; box-sizing: border-box; text-align: center; }
-.best-rows { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; align-items: flex-start; }
-.best-row { display: flex; gap: 6px; align-items: center; width: 100%; }
-.best-row input[type="text"] { flex: 1; min-width: 0; }
-.best-row input.short { flex: none; width: 80px; }
-.best-editor textarea { width: 100%; box-sizing: border-box; }
-.small { font-size: 13px; }
-@media (max-width: 760px) { .best-body { grid-template-columns: 1fr; } .best-side { border-right: 0; max-height: 220px; } }
-
-/* ---- karta potwora w walce ---- */
-.npc-card { display: flex; flex-direction: column; gap: 6px; color: var(--parch-ink); }
-.npc-hp-bar { height: 12px; border-radius: 6px; background: rgba(60, 30, 10, 0.25); overflow: hidden; border: 1px solid #6b4a1a; }
-.npc-hp-bar i { display: block; height: 100%; transition: width .3s; }
-.npc-hp .row { display: flex; align-items: center; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
-.npc-hp-val { flex: 1; text-align: center; font-family: var(--title); }
-.npc-wound-in { width: 64px; }
-.npc-down { margin: 0; color: #8f1d14; font-weight: 700; }
-.npc-meta { font-size: 13px; }
-.npc-tests { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 5px; }
-.npc-test { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 5px 8px; border: 1px solid #8a6a3e; border-radius: 5px; background: rgba(255, 250, 235, 0.55); color: var(--parch-ink); cursor: pointer; font: inherit; }
-.npc-test:hover { background: rgba(201, 154, 60, 0.3); border-color: var(--gold); }
-.npc-test b { font-family: var(--title); color: #7a1a10; }
-.npc-chars summary { cursor: pointer; font-size: 13px; color: #5a4630; margin: 4px 0; }
-.npc-notes { font-style: italic; font-size: 14px; color: #4a3520; border-top: 1px dotted rgba(74, 50, 32, 0.4); padding-top: 6px; }
-.combat-chip.clickable { cursor: pointer; }
-.combat-chip.clickable:hover { border-color: #f3d77f; }
-.combat-chip .hp { font-size: 12px; color: #ff9a8a; }
-.combat-chip .hp.down { color: #888; text-decoration: line-through; }
-.combat-setup-list + .field-label, .npc-add select { max-width: 100%; }
-.npc-add select { flex: 1; }
-.npc-secret { margin: 0; font-size: 13px; }
-.npc-attack { border: 1px solid #8a6a3e; border-radius: 8px; padding: 8px 10px; background: rgba(255, 250, 235, 0.35); }
-.npc-attack h3 { margin: 0 0 6px; font-family: var(--title); font-size: 18px; }
-.npc-attack-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; margin-bottom: 8px; }
-.npc-attack-grid label { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: #5a4630; }
-.npc-attack-grid select { width: 100%; }
-.npc-step { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 5px 0; }
-.npc-step.dim { opacity: 0.55; }
-.npc-step-n { width: 22px; height: 22px; border-radius: 50%; background: #6b2a1a; color: #f7e7c6; display: inline-grid; place-items: center; font-weight: 700; font-size: 13px; flex: none; }
-.npc-result { font-size: 14px; padding: 2px 8px; border-radius: 5px; }
-.npc-result.ok { background: rgba(94, 154, 46, 0.2); color: #2f5a12; }
-.npc-result.bad { background: rgba(179, 36, 26, 0.15); color: #8f1d14; }
-.hit-card .hit-icon { font-size: 42px; line-height: 1; color: #8f1d14; }
-.hit-card .req-title { color: #8f1d14; }
-.hit-help { margin: 6px 0 10px; font-size: 14px; max-width: 320px; text-align: center; }
 
 /* ---- pasek Żywotności przy portrecie ---- */
 .hp-bar { position: relative; display: block; width: 100%; height: 16px; margin: 3px 0 2px; padding: 0; border: 1px solid #6b4a1a; border-radius: 8px; background: rgba(30, 15, 5, 0.6); overflow: hidden; cursor: pointer; }
@@ -431,6 +340,6 @@
 .hp-bar span { position: relative; display: block; font-size: 11px; line-height: 14px; color: #fff6e0; text-shadow: 0 1px 2px #000; font-weight: 700; text-align: center; }
 .hp-bar.down { border-color: #b3241a; animation: hpPulse 1.2s ease-in-out infinite; }
 @keyframes hpPulse { 50% { box-shadow: 0 0 8px #e0402c; } }
-.hit-crit { color: #b3241a; font-weight: 700; }
 .wounds-dialog .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+.wounds-in { width: 64px; }
 .wounds-dialog .btn.ghost { color: #4a3520; border-color: #8a6a3e; }

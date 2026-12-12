@@ -5,25 +5,13 @@
 import * as W from "./systems/wfrp4.js";
 import { SheetStore } from "./characters.js";
 
-// Lokacja trafienia → klucz Punktów Pancerza na karcie.
-export const LOC_AP = { "Głowa": "head", "Lewa ręka": "larm", "Prawa ręka": "rarm", "Korpus": "body", "Lewa noga": "lleg", "Prawa noga": "rleg" };
-
 export function woundInfo(raw) {
   const d = W.normalize(raw);
   const x = W.derived(d);
   const max = Math.max(1, x.wounds || 1);
   const c = d.wounds.cur;
   const cur = c === "" || c === null || c === undefined || !Number.isFinite(Number(c)) ? max : Math.max(0, Math.min(max, Math.round(Number(c))));
-  return { max, cur, BWt: x.BWt, ap: d.ap || {} };
-}
-
-// Ile ran zadaje trafienie: obrażenia − BWt − PP z lokacji, ale co najmniej 1 (WFRP 4).
-export function woundsFrom(info, dmg, loc) {
-  const ap = Math.max(0, Math.round(Number(info.ap[LOC_AP[loc]]) || 0));
-  const raw = Math.round(dmg) - info.BWt - ap;
-  const wounds = dmg > 0 ? Math.max(1, raw) : 0;
-  const left = Math.max(0, info.cur - wounds);
-  return { ap, wounds, left, over: Math.max(0, wounds - info.cur) };
+  return { max, cur, BWt: x.BWt };
 }
 
 export class WoundStore extends EventTarget {
