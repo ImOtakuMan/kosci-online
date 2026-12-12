@@ -7,91 +7,102 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 1l14 8v14l-14 8-14-8V9z' fill='%23b8862b'/%3E%3Cpath d='M16 7l8 13H8z' fill='%23fff3d6'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <header class="top">
-    <h1>Stół do kości</h1>
-    <div class="room">
-      <span class="room-label">Pokój</span>
-      <strong id="roomName"></strong>
-      <button id="copyLink" class="ghost" type="button">Kopiuj link</button>
-    </div>
-    <div class="top-right">
-      <span id="status" class="status">Łączenie…</span>
-      <button id="soundBtn" class="ghost icon" type="button" title="Dźwięk">🔊</button>
-      <button id="meBtn" class="me" type="button"><span class="dot"></span><span id="meName"></span></button>
-    </div>
-  </header>
+  <div id="loading" class="loading">
+    <div class="loading-die"></div>
+    <p id="loadingText">Rozkładam stół…</p>
+  </div>
 
-  <main class="layout">
-    <section class="table-area">
-      <div class="table-frame">
-        <canvas id="table"></canvas>
-        <div id="banner" class="banner" hidden></div>
+  <!-- Ekran startowy -->
+  <section id="landing" class="view landing" hidden>
+    <div class="landing-card parchment">
+      <h1>Stół do kości</h1>
+      <p class="sub">Wspólny stół na sesje RPG w mrocznym Starym Świecie</p>
+      <div id="resumeBox"></div>
+      <button id="createBtn" class="btn primary big" type="button">Utwórz nowe lobby</button>
+      <div class="divider"><span>albo dołącz do drużyny</span></div>
+      <form id="joinForm" class="join-form">
+        <input id="joinCode" maxlength="24" autocomplete="off" spellcheck="false" placeholder="Kod lobby, np. KR4ST" aria-label="Kod lobby" />
+        <button class="btn" type="submit">Dołącz</button>
+      </form>
+      <p id="landingMsg" class="error" hidden></p>
+    </div>
+  </section>
+
+  <!-- Tworzenie postaci przed wejściem do lobby -->
+  <section id="setup" class="view setup" hidden>
+    <header class="bar">
+      <h1 class="bar-title">Stół do kości</h1>
+      <span class="code-chip">Lobby <b class="lobbyCode"></b></span>
+      <button class="btn small ghost backBtn" type="button">Wróć</button>
+    </header>
+    <div class="setup-wrap">
+      <div class="panel parchment">
+        <h2>Kim jesteś w tej drużynie?</h2>
+        <p id="setupInfo" class="muted"></p>
+        <div id="setupEditor"></div>
       </div>
+    </div>
+  </section>
 
-      <div class="tray">
-        <div class="dice-row" id="diceRow"></div>
-        <div class="options">
-          <div class="stepper" aria-label="Liczba kości">
-            <span>Ile</span>
-            <button type="button" data-step="count" data-d="-1">−</button>
-            <output id="countOut">1</output>
-            <button type="button" data-step="count" data-d="1">+</button>
-          </div>
-          <div class="stepper" aria-label="Modyfikator">
-            <span>Mod</span>
-            <button type="button" data-step="mod" data-d="-1">−</button>
-            <output id="modOut">+0</output>
-            <button type="button" data-step="mod" data-d="1">+</button>
-          </div>
-          <div class="seg" role="group" aria-label="Przewaga">
-            <button type="button" data-adv="kh" title="k20: rzuć dwie, weź wyższą">Przewaga</button>
-            <button type="button" data-adv="kl" title="k20: rzuć dwie, weź niższą">Utrudnienie</button>
-          </div>
-          <label class="target">Sukces od
-            <select id="target">
-              <option value="">—</option>
-              <option value="2">2+</option>
-              <option value="3">3+</option>
-              <option value="4">4+</option>
-              <option value="5">5+</option>
-              <option value="6">6+</option>
-            </select>
-          </label>
-          <button id="resetOpts" class="ghost small" type="button">Wyzeruj</button>
+  <!-- Lobby -->
+  <section id="lobby" class="view" hidden>
+    <header class="bar">
+      <h1 class="bar-title">Stół do kości</h1>
+      <span class="code-chip" title="Kod lobby">Lobby <b class="lobbyCode"></b></span>
+      <button class="btn small copyLink" type="button">Kopiuj zaproszenie</button>
+      <span class="spacer"></span>
+      <span class="conn"></span>
+      <button class="btn small ghost leaveBtn" type="button">Opuść lobby</button>
+    </header>
+    <div class="lobby-grid">
+      <div class="panel wood party">
+        <h2>Drużyna</h2>
+        <div id="gmNotice"></div>
+        <div id="lobbyPlayers" class="lobby-players"></div>
+        <div id="lobbyActions" class="lobby-actions"></div>
+      </div>
+      <div class="panel parchment">
+        <h2>Twoja postać</h2>
+        <div id="lobbyEditor"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Sesja przy stole -->
+  <section id="session" class="view" hidden>
+    <header class="bar">
+      <h1 class="bar-title">Stół do kości</h1>
+      <span class="code-chip">Lobby <b class="lobbyCode"></b></span>
+      <button class="btn small copyLink" type="button">Kopiuj zaproszenie</button>
+      <span class="spacer"></span>
+      <span class="conn"></span>
+      <button id="skinBtn" class="btn small" type="button">Moje kości</button>
+      <button id="soundBtn" class="btn small icon" type="button" title="Dźwięk">🔊</button>
+      <button id="endBtn" class="btn small danger" type="button" hidden>Zakończ sesję</button>
+      <button class="btn small ghost leaveBtn" type="button">Opuść</button>
+    </header>
+    <div class="session-grid">
+      <aside id="seats" class="seats" aria-label="Gracze przy stole"></aside>
+      <div class="table-col">
+        <div class="table-frame">
+          <canvas id="table"></canvas>
+          <div id="banner" class="banner" hidden></div>
+          <div id="gmNoticeTable" class="table-notice" hidden></div>
         </div>
-        <form id="exprForm" class="expr">
-          <input id="exprInput" autocomplete="off" spellcheck="false" placeholder="Własny rzut, np. 2k6+1k8+3, 2k20kh1, 10k6>=4" />
-          <button type="submit" class="primary">Rzuć</button>
-        </form>
-        <p id="exprError" class="error" hidden></p>
+        <div id="tray" class="tray panel wood"></div>
       </div>
-    </section>
-
-    <aside class="side">
-      <section class="people">
-        <h2>Przy stole</h2>
-        <ul id="people"></ul>
-      </section>
-      <section class="history">
-        <h2>Historia <small>kliknij, by powtórzyć animację</small></h2>
+      <aside class="history-panel panel parchment">
+        <h2>Kronika rzutów <small>kliknij, by powtórzyć</small></h2>
         <ol id="history"></ol>
-      </section>
-    </aside>
-  </main>
+      </aside>
+    </div>
+  </section>
 
-  <dialog id="meDialog">
-    <form method="dialog" id="meForm">
-      <h2>Kim jesteś przy stole?</h2>
-      <label>Imię <input id="meInput" maxlength="24" required autocomplete="nickname" /></label>
-      <div class="colors" id="colors"></div>
-      <button class="primary" type="submit">Siadam do stołu</button>
-    </form>
-  </dialog>
-
-  <script type="module" src="app.js"></script>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>
