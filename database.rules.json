@@ -83,6 +83,38 @@
             ".validate": "!newData.exists() || (newData.child('online').isBoolean() && newData.child('at').val() == now)"
           }
         },
+        "status": {
+          ".read": "auth != null && root.child('lobbies').child($code).child('members').child(auth.uid).exists()",
+          "$uid": {
+            ".write": "auth != null && (auth.uid == $uid || root.child('lobbies').child($code).child('meta/gm').val() == auth.uid) && root.child('lobbies').child($code).child('members').child(auth.uid).exists()",
+            "c": {
+              "$k": { ".validate": "$k.length <= 16 && newData.isNumber() && newData.val() >= 1 && newData.val() <= 20" }
+            },
+            "crit": {
+              "$id": {
+                ".validate": "newData.hasChildren(['name', 'ts']) && newData.child('name').isString() && newData.child('name').val().length <= 60 && newData.child('ts').val() == now",
+                "loc": { ".validate": "newData.isString() && newData.val().length <= 24" },
+                "note": { ".validate": "newData.isString() && newData.val().length <= 200" },
+                "name": { ".validate": true },
+                "ts": { ".validate": true },
+                "$other": { ".validate": false }
+              }
+            },
+            "$other": { ".validate": false }
+          }
+        },
+        "combat": {
+          ".read": "auth != null && root.child('lobbies').child($code).child('members').child(auth.uid).exists()",
+          ".write": "auth != null && root.child('lobbies').child($code).child('meta/gm').val() == auth.uid",
+          "round": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 9999" },
+          "turn": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 100" },
+          "order": {
+            "$i": {
+              ".validate": "newData.hasChildren(['name', 'init']) && newData.child('name').isString() && newData.child('name').val().length <= 40 && newData.child('init').isNumber()"
+            }
+          },
+          "$other": { ".validate": false }
+        },
         "rolls": {
           ".read": "auth != null && root.child('lobbies').child($code).child('members').child(auth.uid).exists()",
           ".indexOn": ["ts"],

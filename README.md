@@ -72,6 +72,12 @@ Wyniki losuje przeglądarka, a reguły bazy pilnują, kto co czyta. Rozstrzygani
 - Kliknięcie portretu innego gracza daje: kartę postaci, **Przekaż status GM** (także w trakcie sesji) i **Usuń z kampanii**.
 - Gdy GM jest offline dłużej niż 2 minuty, inni gracze mogą przejąć rolę.
 
+## Walka i stany
+
+- **Walka** (Narzędzia GM → „Zacznij walkę…”): GM zaznacza uczestników, Inicjatywa graczy jest brana z kart, BN-y dopisuje się ręcznie (także kilku naraz, np. „Ork ×3”). Kolejność według Inicjatywy, przy remisie Zwinność; opcjonalnie Inicjatywa + 1k10. Nad stołem pasek kolejki z numerem rundy, GM ma przyciski Następny, Poprzedni i Koniec, a najechanie na uczestnika pozwala usunąć go z walki. Gracz, na którego przyszła kolej, słyszy róg i dostaje komunikat.
+- **Stany** (Podpalenie, Krwawienie, Oślepienie, Panika, Ogłuszenie, Pochwycenie, Zmęczenie, Zatrucie, Powalenie, Oszołomienie, Zaskoczenie, Utrata przytomności) i **rany krytyczne** (nazwa, lokacja, skutki): ikonki pod portretem, okno po kliknięciu ikonek albo z menu portretu. Zmienia GM (każdemu) i gracz (sobie), widzą wszyscy. Ikonki w `assets/stol/stany/`.
+- **Dźwięk kości** zależy od materiału skórki (kość, drewno, kamień, metal, szkło, żywica; `skinMaterial` w `js/skins.js`).
+
 ## Baza danych
 
 ```
@@ -85,6 +91,8 @@ lobbies/{kod}/requests/{id}    testy zlecone przez GM
 lobbies/{kod}/rolls, whisper, gmResults, gmDetails, presence, kicked
 lobbies/{kod}/chat, inbox/{uid}  czat i prywatne wiadomości
 lobbies/{kod}/gmNotes         notatki GM (tylko GM)
+lobbies/{kod}/status/{uid}    stany (c) i rany krytyczne (crit); pisze GM albo właściciel
+lobbies/{kod}/combat         kolejka walki: round, turn, order (pisze tylko GM)
 characters/{uid}/{id}/gms     zgoda dla GM kampanii, w której gra ta postać
 ```
 

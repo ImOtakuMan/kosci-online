@@ -3,7 +3,7 @@
 // Kości zostają na stole do następnego rzutu widocznego dla tego gracza.
 
 import { TABLE_W, TABLE_H, simulate, drawDie, visualDice, flickLabel } from "./dice.js";
-import { skinById } from "./skins.js";
+import { skinById, skinMaterial } from "./skins.js";
 import { clack } from "./sound.js";
 import { paintTable, tableById, textureReady, loadTexture } from "./tables.js";
 import { luckOf } from "./systems/wfrp4.js";
@@ -124,8 +124,9 @@ export class Table {
     const i1 = Math.min(last, i0 + 1);
     const k = Math.min(1, f - i0);
     const done = i0 >= last;
+    const material = skinMaterial(skinById(t.roll.skin));
     while (t.hitIdx < t.sim.hits.length && t.sim.hits[t.hitIdx][0] <= i0) {
-      clack(t.sim.hits[t.hitIdx][1]);
+      clack(t.sim.hits[t.hitIdx][1], material);
       t.hitIdx++;
     }
     const A = t.sim.frames[i0], B = t.sim.frames[i1];

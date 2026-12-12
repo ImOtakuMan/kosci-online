@@ -52,24 +52,43 @@ function ready() {
   return settings.sound && actx && actx.state === "running";
 }
 
-export function clack(strength) {
+// Brzmienie stuknięcia zależne od materiału kości (pole sound skórki):
+// f = zakres częstotliwości szumu, q = ostrość, d = czas wybrzmienia, ring = dzwięczący ton (metal, szkło).
+const MATERIALS = {
+  bone:  { f: [1400, 3200], q: 3, d: 0.09, rate: [0.8, 1.3], vol: 1 },
+  wood:  { f: [500, 1100], q: 2.2, d: 0.07, rate: [0.55, 0.8], vol: 1.15 },
+  stone: { f: [900, 2000], q: 1.6, d: 0.06, rate: [0.6, 0.9], vol: 1.2 },
+  metal: { f: [2500, 4200], q: 6, d: 0.05, rate: [1, 1.4], vol: 0.8, ring: { f: [1700, 2900], d: 0.35, vol: 0.18, type: "triangle", partial: 2.76 } },
+  glass: { f: [3500, 6000], q: 8, d: 0.04, rate: [1.2, 1.6], vol: 0.7, ring: { f: [3200, 5200], d: 0.25, vol: 0.12, type: "sine", partial: 2.4 } },
+  resin: { f: [1800, 3600], q: 4, d: 0.07, rate: [0.9, 1.3], vol: 0.9 },
+};
+
+export function clack(strength, material = "bone") {
   if (!ready()) return;
   const now = performance.now();
   if (now - lastFrame > 16) { lastFrame = now; thisFrame = 0; }
   if (thisFrame++ > 2) return;
+  const m = MATERIALS[material] || MATERIALS.bone;
+  const rnd = (a) => a[0] + Math.random() * (a[1] - a[0]);
   const t = actx.currentTime;
   const src = actx.createBufferSource();
   src.buffer = noise;
-  src.playbackRate.value = 0.8 + Math.random() * 0.5;
+  src.playbackRate.value = rnd(m.rate);
   const f = actx.createBiquadFilter();
   f.type = "bandpass";
-  f.frequency.value = 1400 + Math.random() * 1800;
-  f.Q.value = 3;
+  f.frequency.value = rnd(m.f);
+  f.Q.value = m.q;
   const gn = actx.createGain();
-  gn.gain.setValueAtTime(0.15 + strength * 0.6, t);
-  gn.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+  gn.gain.setValueAtTime((0.15 + strength * 0.6) * m.vol, t);
+  gn.gain.exponentialRampToValueAtTime(0.001, t + m.d);
   src.connect(f).connect(gn).connect(master);
   src.start(t);
+  if (m.ring && strength > 0.15) {
+    const base = rnd(m.ring.f);
+    const v = m.ring.vol * Math.min(1, strength * 1.4);
+    tone(m.ring.type, base, t, m.ring.d, v);
+    tone("sine", base * m.ring.partial, t, m.ring.d * 0.6, v * 0.5);
+  }
 }
 
 // Jeden ton z obwiednią: typ fali, częstotliwość, start, czas, głośność.
@@ -126,3 +145,13 @@ export function messageSound() {
 }
 
 addEventListener("pointerdown", ensureAudio, { once: true });
+
+// Twoja kolej w walce: krótki sygnał rogu (dwa niskie dźwięki w górę).
+export function turnSound() {
+  if (!ready()) return;
+  const t = actx.currentTime + 0.02;
+  tone("sawtooth", 196, t, 0.32, 0.05);
+  tone("triangle", 196, t, 0.32, 0.12);
+  tone("sawtooth", 293.7, t + 0.3, 0.6, 0.05);
+  tone("triangle", 293.7, t + 0.3, 0.6, 0.13);
+}

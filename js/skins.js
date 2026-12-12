@@ -518,3 +518,15 @@ export function drawPattern(ctx, skin, sides, r, seed) {
     ctx.restore();
   });
 }
+
+// Materiał kości do dźwięku stuknięcia (js/sound.js). Skórka może podać własny w polu sound.
+const MATERIAL = {
+  classic: "bone", bone: "bone", elf: "bone", opal: "resin",
+  wood: "wood",
+  stone: "stone", jade: "stone", onyx: "stone", goldveins: "stone", lava: "stone", storm: "stone",
+  dwarf: "metal", iron: "metal", brass: "metal", patina: "metal", bloodgold: "metal", royal: "metal",
+  crystal: "glass", frost: "glass", amber: "glass", galaxy: "glass",
+};
+export function skinMaterial(skin) {
+  return (skin && (skin.sound || MATERIAL[skin.id])) || "resin";
+}
