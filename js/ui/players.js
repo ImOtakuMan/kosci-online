@@ -27,7 +27,8 @@ export function playerCard(session, uid, m, variant, rollingUid) {
     h("div", { class: "portrait-frame" },
       h("img", { src: portraitURL(m.portrait), alt: "", draggable: "false" }),
       isGM ? crownSVG() : null,
-      h("span", { class: "dot " + status, title: STATUS_TEXT[status] })),
+      h("span", { class: "dot " + status, title: STATUS_TEXT[status] }),
+      mailBadge(uid)),
     h("div", { class: "player-text" },
       h("strong", { class: "char", text: m.char || "Bezimienny" }),
       h("span", { class: "who", text: m.player + (uid === session.uid ? " (ty)" : "") }),
@@ -36,16 +37,29 @@ export function playerCard(session, uid, m, variant, rollingUid) {
       ? h("span", { class: "ready-seal " + (m.ready ? "on" : ""), title: m.ready ? "Gotów" : "Jeszcze się szykuje" }, m.ready ? "Gotów" : "…")
       : null);
   card.addEventListener("click", () => openPlayerMenu(session, uid, m, card));
+  card.addEventListener("contextmenu", (e) => { e.preventDefault(); openPlayerMenu(session, uid, m, card); });
   card.addEventListener("keydown", (e) => { if (e.key === "Enter") openPlayerMenu(session, uid, m, card); });
   return card;
 }
 
 // Akcje dostarczane przez app.js (np. otwarcie karty postaci).
-const actions = { openSheet: null };
+const actions = { openSheet: null, unread: () => 0, canMessage: () => false, message: null };
 export function setPlayerActions(a) { Object.assign(actions, a); }
+
+// Koperta przy portrecie: nieprzeczytane prywatne wiadomości od tego gracza.
+function mailBadge(uid) {
+  const n = actions.unread(uid);
+  if (!n) return null;
+  const b = h("button", { type: "button", class: "mail-badge", title: "Nieprzeczytane wiadomości: " + n }, "✉", h("b", { text: String(n) }));
+  b.addEventListener("click", (e) => { e.stopPropagation(); if (actions.message) actions.message(uid); });
+  return b;
+}
 
 function openPlayerMenu(session, uid, m, anchor) {
   const items = [];
+  if (actions.message && actions.canMessage(uid)) {
+    items.push({ label: "✉ Wyślij prywatną wiadomość", onclick: () => actions.message(uid) });
+  }
   const canSee = !m.noChar && (uid === session.uid || session.isGM);
   if (canSee && actions.openSheet) {
     items.push({ label: uid === session.uid ? "Moja karta postaci" : "Karta postaci (edycja, zlecanie testów)", onclick: () => actions.openSheet(uid) });

@@ -22,26 +22,31 @@ Kampanie, w których się gra, są na ekranie startowym („Wejdź”). „Wyjd�
   - Logo ani grafik z oryginalnej karty nie kopiujemy.
 - Wartości liczone same: cechy aktualne, sumy umiejętności, chód i bieg, żywotność (BS + 2×BWt + BSW, Twardziel), obciążenie, suma PD.
 - Każde pole zapisuje się samo, pole po polu, więc GM i gracz mogą pisać jednocześnie.
+- Postać z biblioteki i jej karta w kampanii są trzymane razem w obie strony: zmiany z sesji (także GM) trafiają do biblioteki i na odwrót. Wygrywa nowsza wersja karty.
 - Kartę otwiera przycisk „Karta postaci” albo kliknięcie portretu. Okno da się przesuwać, zmieniać jego rozmiar i zwijać na pasek u dołu.
 
 ## Testy
 
 - Kliknięcie cechy albo umiejętności na własnej karcie otwiera okno testu:
-  - trudność od Bardzo łatwy (+60) do Ekstremalnie trudny (−30), domyślnie Wymagający (±0),
-  - dodatkowy modyfikator co 10,
-  - opcja testu ukrytego.
-- Wynik liczy się według zasad 4 ed.:
-  - sukces, gdy rzut ≤ wartość; 01–05 to zawsze sukces, 96–00 zawsze porażka,
-  - PS = dziesiątki wartości − dziesiątki rzutu,
-  - dublet (11, 22, … 00) to krytyczny sukces albo krytyczna porażka w każdym teście.
-- Kolory: zielony to sukces, czerwony porażka, złoty krytyczny sukces, ciemnoczerwony krytyczna porażka. Testowana cecha świeci chwilę na karcie.
-- Zwykły rzut k100 bez testu podświetla na chwilę cechy, przy których byłby sukcesem albo porażką. To tylko podpowiedź.
-- GM klika cechę na karcie gracza i **zleca test** z narzuconą trudnością. Gracz widzi prośbę nad stołem i rzuca przyciskiem „Rzuć”.
+  - trudność: Bardzo łatwy (+30), Łatwy (+20), Rutynowy (+10), Przeciętny (0, domyślnie), Wymagający (−10), Trudny (−20), Bardzo trudny (−30),
+  - GM może dodać własny modyfikator,
+  - wartość końcowa liczy się na bieżąco,
+  - tryb: publiczny, prywatny albo ukryty.
+- Wynik liczy się według zasad 4 ed. (`js/systems/wfrp4.js`, ustawienia w `RULES`):
+  - sukces, gdy rzut ≤ wartość,
+  - **Szczęście** (01–03) to zawsze sukces, **Pech** (97–100) zawsze porażka,
+  - PS = dziesiątki wartości − dziesiątki rzutu, 0 PS może być sukcesem albo porażką,
+  - dublet (11, 22, … 00) to krytyczny sukces albo krytyczna porażka.
+- Po rzucie na stole pojawia się panel wyniku: portret, cecha, wartość, trudność, modyfikator, cel, rzut, PS, Szczęście lub Pech.
+- Szczęście i Pech mają oprawę (przybliżenie, poświata, cząsteczki, trzęsienie, dźwięk). Nie zmienia ona wyniku ani toczenia kości. Siłę efektów, głośność i trzęsienie ustawia się pod ⚙.
+- Testowana cecha świeci na karcie na zielono albo czerwono. Zwykły k100 bez testu podświetla cechy, przy których byłby sukcesem, ale niczego nie rozstrzyga.
+- **Przerzut** z panelu wyniku: za Punkt Szczęścia (ubywa z karty) albo za zgodą GM. Poprzedni wynik zostaje w kronice.
+- GM klika cechę na karcie gracza i **zleca test**. Gracz rzuca jednym przyciskiem „Rzuć k100”.
+- Narzędzia GM: **test grupowy** (zestawienie sukcesów), **test przeciwstawny** (także z postacią niezależną; wygrywa więcej PS), **notatki** (kampania, BN, miejsca, wydarzenia), wiadomość do kilku graczy.
 
 ## Rzuty
 
-- Kliknięcie kości dodaje ją do rzutu, prawy przycisk odejmuje. Modyfikator zmienia się co 10. Próg sukcesu działa jak w `10k6>=4`.
-- Szybki test WFRP pod kośćmi: wpisz wartość i rzuć k100.
+- Kliknięcie kości dodaje ją do rzutu, prawy przycisk odejmuje. Modyfikator zmienia się co 10.
 - Własny zapis: `3k6+2`, `1d20-1`, `k%`, `10k6>=4`, `2k6+1k8+3`.
 
 Tryby rzutu:
@@ -49,10 +54,16 @@ Tryby rzutu:
 | Tryb | Kto widzi wynik | Jak to działa |
 |---|---|---|
 | Publiczny | wszyscy | Rzucający losuje i zapisuje wynik w `rolls/`. |
-| Ukryty (gracze) | tylko GM | W `rolls/` są tylko rozmiary kości i „Ukryty test”. Wynik losuje przeglądarka GM (`gmResults/`). Nazwę testu, wartość i modyfikatory widzi tylko GM (`gmDetails/`). |
-| Prywatny (GM) | tylko GM | Zapis w `gmPrivate/`. Inni nie wiedzą nawet, że był rzut. |
+| Prywatny | rzucający i GM | Zapis w `whisper/{uid}/`. Inni nie wiedzą nawet, że był rzut. |
+| Ukryty (gracze) | tylko GM | W `rolls/` są tylko rozmiary kości i „Ukryty test”. Wynik losuje przeglądarka GM (`gmResults/`). Szczegóły widzi tylko GM (`gmDetails/`). |
 
-Kronika z prawej jest krótka: postać, test, PS, wynik. Pełne szczegóły (wartość, trudność, modyfikator, kości, PS, czas) są pod przyciskiem **?**.
+Wyniki losuje przeglądarka, a reguły bazy pilnują, kto co czyta. Rozstrzyganie po stronie serwera wymagałoby planu Blaze i Cloud Functions.
+
+## Komunikacja
+
+- Panel z prawej ma zakładki: **Rzuty**, **Czat**, **Prywatne**, **System**.
+- Prywatne wiadomości: GM pisze do jednego albo kilku graczy, gracz tylko do GM. Prawy przycisk na portrecie → „Wyślij prywatną wiadomość”. Nowa wiadomość daje cichy dźwięk i kopertę z licznikiem przy portrecie nadawcy.
+- Każdy czyta tylko swoją skrzynkę (`inbox/{uid}`), pilnują tego reguły bazy.
 
 ## Mistrz Gry
 
@@ -69,9 +80,12 @@ users/{uid}/campaigns/{kod}    skróty do kampanii gracza
 characters/{uid}/{id}          biblioteka postaci (name, race, portrait, system, data)
 lobbies/{kod}/meta             gm, state, name, table, system
 lobbies/{kod}/members/{uid}    gracz w kampanii, charId
-lobbies/{kod}/sheets/{uid}     kopia postaci w kampanii (czyta i pisze właściciel i GM)
+lobbies/{kod}/sheets/{uid}     postać w kampanii (czyta i pisze właściciel i GM)
 lobbies/{kod}/requests/{id}    testy zlecone przez GM
-lobbies/{kod}/rolls, gmResults, gmDetails, gmPrivate, presence, kicked
+lobbies/{kod}/rolls, whisper, gmResults, gmDetails, presence, kicked
+lobbies/{kod}/chat, inbox/{uid}  czat i prywatne wiadomości
+lobbies/{kod}/gmNotes         notatki GM (tylko GM)
+characters/{uid}/{id}/gms     zgoda dla GM kampanii, w której gra ta postać
 ```
 
 Uprawnienia pilnują reguły w `database.rules.json` (po stronie serwera), nie kod strony.
@@ -87,8 +101,9 @@ Nowy system to nowy moduł z tymi samymi funkcjami (`blank`, `normalize`, `deriv
 ## Portrety i skórki
 
 - Rasy i portrety: `js/portraits.js`, obrazy w `portraits/` (3:4, szkic w przygaszonych kolorach).
-- Skórki kości: `js/skins.js`.
-- Stoły: `js/tables.js` (rysowane w kodzie).
+- Skórki kości: `js/skins.js` (m.in. drewniane, kamienne, żelazne, mosiężne, z kości zwierzęcej).
+- Stoły: `js/tables.js` (rysowane w kodzie; „Skórzana mata” i „Dębowy blat” z tekstur).
+- Motyw „Karczma”: `motyw.css` i osobne pliki w `assets/stol/` (drewno, skóra, pergamin, narożnik, rama portretu, ozdoby, ikony w `ikony/`). Grafiki z ChatGPT; inny wygląd to podmiana zmiennych na górze `motyw.css`.
 
 ## Budowa
 

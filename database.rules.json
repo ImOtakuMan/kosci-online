@@ -29,7 +29,14 @@
     "characters": {
       "$uid": {
         ".read": "auth != null && auth.uid == $uid",
-        ".write": "auth != null && auth.uid == $uid"
+        ".write": "auth != null && auth.uid == $uid",
+        "$cid": {
+          ".read": "auth != null && data.child('gms').child(auth.uid).isString() && root.child('lobbies').child(data.child('gms').child(auth.uid).val()).child('meta/gm').val() == auth.uid && root.child('lobbies').child(data.child('gms').child(auth.uid).val()).child('members').child($uid).child('charId').val() == $cid && !root.child('lobbies').child(data.child('gms').child(auth.uid).val()).child('kicked').child($uid).exists()",
+          ".write": "auth != null && data.child('gms').child(auth.uid).isString() && root.child('lobbies').child(data.child('gms').child(auth.uid).val()).child('meta/gm').val() == auth.uid && root.child('lobbies').child(data.child('gms').child(auth.uid).val()).child('members').child($uid).child('charId').val() == $cid && !root.child('lobbies').child(data.child('gms').child(auth.uid).val()).child('kicked').child($uid).exists() && newData.exists()",
+          "gms": {
+            "$gm": { ".validate": "auth.uid == $uid || newData.val() == data.val()" }
+          }
+        }
       }
     },
     "lobbies": {
@@ -113,6 +120,40 @@
           "$id": {
             ".write": "auth != null && !data.exists() && newData.child('uid').val() == auth.uid && root.child('lobbies').child($code).child('members').child(auth.uid).exists()"
           }
+        },
+        "whisper": {
+          ".read": "auth != null && root.child('lobbies').child($code).child('meta/gm').val() == auth.uid",
+          "$uid": {
+            ".read": "auth != null && auth.uid == $uid",
+            ".indexOn": ["ts"],
+            "$id": {
+              ".write": "auth != null && auth.uid == $uid && !data.exists() && root.child('lobbies').child($code).child('members').child(auth.uid).exists()",
+              ".validate": "newData.hasChildren(['uid', 'mode', 'expr', 'dice', 'total', 'seed', 'ts']) && newData.child('uid').val() == $uid && newData.child('mode').val() == 'private' && newData.child('expr').isString() && newData.child('expr').val().length <= 80 && newData.child('ts').val() == now"
+            }
+          }
+        },
+        "chat": {
+          ".read": "auth != null && root.child('lobbies').child($code).child('members').child(auth.uid).exists()",
+          ".indexOn": ["ts"],
+          "$id": {
+            ".write": "auth != null && !data.exists() && newData.child('uid').val() == auth.uid && root.child('lobbies').child($code).child('members').child(auth.uid).exists() && !root.child('lobbies').child($code).child('kicked').child(auth.uid).exists()",
+            ".validate": "newData.hasChildren(['uid', 'name', 'text', 'ts']) && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 1000 && newData.child('ts').val() == now"
+          }
+        },
+        "inbox": {
+          "$uid": {
+            ".read": "auth != null && auth.uid == $uid",
+            ".indexOn": ["ts"],
+            "$id": {
+              ".write": "auth != null && (auth.uid == $uid || (!data.exists() && newData.child('from').val() == auth.uid && root.child('lobbies').child($code).child('members').child(auth.uid).exists() && root.child('lobbies').child($code).child('members').child($uid).exists() && (root.child('lobbies').child($code).child('meta/gm').val() == auth.uid || root.child('lobbies').child($code).child('meta/gm').val() == $uid)))",
+              ".validate": "!newData.exists() || (newData.hasChildren(['from', 'text', 'ts']) && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 1000)"
+            }
+          }
+        },
+        "gmNotes": {
+          ".read": "auth != null && root.child('lobbies').child($code).child('meta/gm').val() == auth.uid",
+          ".write": "auth != null && root.child('lobbies').child($code).child('meta/gm').val() == auth.uid",
+          "$section": { ".validate": "newData.isString() && newData.val().length <= 20000" }
         },
         "gmPrivate": {
           ".read": "auth != null && root.child('lobbies').child($code).child('meta/gm').val() == auth.uid",

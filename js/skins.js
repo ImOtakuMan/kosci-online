@@ -46,6 +46,30 @@ export const SKINS = [
     facet: "rgba(255,255,255,0.55)", ink: "#ffffff", inkHalo: "rgba(20,50,110,0.85)", accent: "#7fb6e6",
     pattern: "crystal", patternColor: "rgba(255,255,255,0.55)", translucent: true, shine: "rgba(255,255,255,0.35)",
   },
+  {
+    id: "stone", name: "Kamienne", desc: "Szary granit z wykutymi cyframi i drobnymi rysami",
+    fill: ["#b9b5ad", "#7f7b74", "#45423e"], edge: "#2f2d2a", facet: "rgba(0,0,0,0.25)",
+    ink: "#1d1b19", inkHalo: "rgba(230,226,218,0.5)", accent: "#8c8780", pattern: "cracks", patternColor: "rgba(40,36,32,0.55)",
+    carved: true, shine: "rgba(255,255,255,0.1)",
+  },
+  {
+    id: "iron", name: "Żelazne", desc: "Kute, poczerniałe żelazo z nitami na krawędziach",
+    fill: ["#7b7f84", "#3c3f43", "#141516"], edge: "#0b0b0c", edgeWidth: 0.08, facet: "rgba(255,255,255,0.12)",
+    ink: "#d9d4c8", inkHalo: "rgba(0,0,0,0.8)", accent: "#5c5f63", pattern: "border", patternColor: "rgba(150,150,150,0.55)",
+    shine: "rgba(255,255,255,0.22)",
+  },
+  {
+    id: "brass", name: "Mosiężne", desc: "Wypolerowany mosiądz z grawerowanymi runami",
+    fill: ["#f3d77f", "#b88a2c", "#5e400e"], edge: "#4a300a", edgeWidth: 0.07, facet: "rgba(90,60,10,0.35)",
+    ink: "#3a2604", inkHalo: "rgba(255,240,190,0.55)", accent: "#c99a3c", pattern: "runes", patternColor: "rgba(90,58,8,0.55)",
+    shine: "rgba(255,250,220,0.4)",
+  },
+  {
+    id: "bone", name: "Z kości zwierzęcej", desc: "Pożółkła kość z czernionymi cyframi, jak z obozowiska myśliwych",
+    fill: ["#f6ecd2", "#d8c49a", "#8f7a52"], edge: "#5e4a2c", facet: "rgba(90,70,40,0.3)",
+    ink: "#2a1b0c", inkHalo: "rgba(255,248,230,0.5)", accent: "#c8b183", pattern: "grain", patternColor: "rgba(110,86,50,0.35)",
+    carved: true, shine: "rgba(255,250,235,0.2)",
+  },
 ];
 
 const byId = Object.fromEntries(SKINS.map((s) => [s.id, s]));

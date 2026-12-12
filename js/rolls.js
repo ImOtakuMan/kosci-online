@@ -1,16 +1,18 @@
-// Rzuty w lobby. Trzy tryby:
+// Rzuty w kampanii. Trzy tryby, każdy w innym miejscu bazy, żeby reguły serwera
+// nie wysyłały wyniku nikomu, kto nie powinien go znać:
 //  - public:  rzucający losuje wynik i zapisuje go w rolls/ (widzą wszyscy),
+//  - private: rzut zapisany w whisper/{uid}/ (czyta tylko rzucający i GM),
 //  - hidden:  gracz zapisuje w rolls/ tylko rozmiary kości i ziarno animacji;
-//             wynik losuje przeglądarka GM i zapisuje w gmResults/, które reguły bazy
-//             pokazują wyłącznie GM. Gracz ani reszta stołu nigdy nie dostają wartości.
-//  - private: rzut GM zapisany od razu w gmPrivate/ (czyta tylko GM).
+//             wynik losuje przeglądarka GM i zapisuje w gmResults/, a szczegóły testu
+//             leżą w gmDetails/ (czyta tylko GM). Rzucający też nie zna wyniku.
+// Stare prywatne rzuty GM z gmPrivate/ są nadal czytane (tylko przez GM).
 
 import { parseExpr, formatExpr, diceShapes, rollValues, randomSeed, sanitizeRoll, sanitizeTest } from "./dice.js";
 
 function cleanTest(t) {
   const s = sanitizeTest(t);
   const out = {};
-  for (const [k, v] of Object.entries(s)) if (v !== "" && v !== false) out[k] = v;
+  for (const [k, v] of Object.entries(s || {})) if (v !== "" && v !== false && v !== undefined && v !== null) out[k] = v;
   return out;
 }
 
@@ -25,6 +27,7 @@ export class RollService extends EventTarget {
     this.hidden = new Map(); // id → prośba o ukryty rzut
     this.results = {}; // id → wynik ukrytego rzutu (tylko u GM)
     this.details = {}; // id → szczegóły ukrytego testu (tylko u GM)
+    this.seenWhisper = new Set();
     this.unsubs = [];
     this.gmUnsubs = [];
     this.resolving = new Set();
@@ -32,26 +35,38 @@ export class RollService extends EventTarget {
 
   emit(type, detail) { this.dispatchEvent(new CustomEvent(type, { detail })); }
 
+  fresh(roll) { return this.fb.serverNow() - roll.ts < FRESH_MS; }
+
   start() {
     const { db } = this.fb;
     const q = db.query(this.session.ref("rolls"), db.orderByChild("ts"), db.limitToLast(HISTORY));
     this.unsubs.push(db.onChildAdded(q, (snap) => {
       const roll = sanitizeRoll(snap.val(), snap.key);
       if (!roll) return;
-      const fresh = this.fb.serverNow() - roll.ts < FRESH_MS;
       if (roll.mode === "hidden") {
         this.hidden.set(roll.id, roll);
         if (this.results[roll.id]) Object.assign(roll, this.results[roll.id]);
         if (this.details[roll.id]) { roll.test = this.details[roll.id]; roll.skill = roll.test.target || 1; }
         this.resolvePending();
       }
-      this.emit("roll", { roll, fresh });
+      this.emit("roll", { roll, fresh: this.fresh(roll) });
     }, (e) => this.emit("error", e)));
+    // własne prywatne rzuty (GM dostaje wszystkie w syncGM)
+    const wq = db.query(this.session.ref("whisper/" + this.fb.uid), db.orderByChild("ts"), db.limitToLast(HISTORY));
+    this.unsubs.push(db.onChildAdded(wq, (snap) => this.onWhisper(snap.val(), snap.key), () => {}));
     this.syncGM();
     this.session.addEventListener("gmchange", () => this.syncGM());
   }
 
-  // Subskrypcje dostępne tylko dla GM (wyniki ukrytych i prywatne rzuty). Przy zmianie GM przełączamy.
+  onWhisper(raw, id) {
+    if (this.seenWhisper.has(id)) return;
+    const roll = sanitizeRoll({ ...raw, mode: "private" }, id);
+    if (!roll) return;
+    this.seenWhisper.add(id);
+    this.emit("roll", { roll, fresh: this.fresh(roll) });
+  }
+
+  // Subskrypcje dostępne tylko dla GM (wyniki ukrytych i prywatne rzuty graczy). Przy zmianie GM przełączamy.
   syncGM() {
     const isGM = this.session.isGM;
     if (isGM === this.gmActive) return;
@@ -92,10 +107,18 @@ export class RollService extends EventTarget {
         }
       }
     }, () => {}));
+    // prywatne rzuty wszystkich graczy
+    this.gmUnsubs.push(db.onValue(this.session.ref("whisper"), (snap) => {
+      const all = snap.val() || {};
+      const list = [];
+      for (const byUid of Object.values(all)) for (const [id, raw] of Object.entries(byUid || {})) list.push([id, raw]);
+      list.sort((a, b) => (a[1].ts || 0) - (b[1].ts || 0));
+      for (const [id, raw] of list.slice(-HISTORY)) this.onWhisper(raw, id);
+    }, () => {}));
     const pq = db.query(this.session.ref("gmPrivate"), db.orderByChild("ts"), db.limitToLast(HISTORY));
     this.gmUnsubs.push(db.onChildAdded(pq, (snap) => {
       const roll = sanitizeRoll({ ...snap.val(), mode: "private" }, snap.key);
-      if (roll) this.emit("roll", { roll, fresh: this.fb.serverNow() - roll.ts < FRESH_MS });
+      if (roll) this.emit("roll", { roll, fresh: this.fresh(roll) });
     }, () => {}));
   }
 
@@ -126,33 +149,36 @@ export class RollService extends EventTarget {
       seed: randomSeed(),
       ts: this.fb.TS(),
     };
+    if (me.portrait && !me.noChar) out.portrait = me.portrait;
     if (parsed.target) out.target = parsed.target;
-    if (extra && extra.skill) out.skill = extra.skill;
     if (extra && extra.test) {
       out.test = cleanTest(extra.test);
       out.skill = out.test.target || 1;
     }
+    if (extra && extra.rr) out.rr = String(extra.rr).slice(0, 40);
+    if (extra && extra.fortune) out.fortune = true;
     return out;
   }
 
-  // mode: public | hidden | private. extra: { skill } (szybki test) albo { test } (test z karty).
+  // mode: public | private | hidden. extra: { test, rr, fortune }.
   async send(expr, mode, extra) {
     const parsed = parseExpr(expr);
     const { db } = this.fb;
     if (mode === "private") {
-      if (!this.session.isGM) throw new Error("Prywatne rzuty są tylko dla GM.");
       const { dice, total } = rollValues(parsed);
-      const ref = db.push(this.session.ref("gmPrivate"));
+      const ref = db.push(this.session.ref("whisper/" + this.fb.uid));
       await db.set(ref, { ...this.base(parsed, extra), mode: "private", dice, total });
       return ref.key;
     }
     if (mode === "hidden") {
+      if (this.session.isGM) return this.send(expr, "private", extra); // ukryty rzut GM = prywatny
       const doc = { ...this.base(parsed, extra), mode: "hidden", dice: diceShapes(parsed) };
       // przy ukrytym teście gracze widzą tylko, że test był; szczegóły i wynik zna GM
       const details = doc.test ? { ...doc.test, uid: this.fb.uid } : null;
       if (doc.test) {
-        doc.test = { secret: true, req: doc.test.req || "" };
-        if (!doc.test.req) delete doc.test.req;
+        const pub = { secret: true };
+        for (const k of ["req", "grp", "opp"]) if (doc.test[k]) pub[k] = doc.test[k];
+        doc.test = pub;
         delete doc.skill;
       }
       const ref = db.push(this.session.ref("rolls"));

@@ -5,7 +5,8 @@
 import { TABLE_W, TABLE_H, simulate, drawDie, visualDice, flickLabel } from "./dice.js";
 import { skinById } from "./skins.js";
 import { clack } from "./sound.js";
-import { paintTable, tableById } from "./tables.js";
+import { paintTable, tableById, textureReady, loadTexture } from "./tables.js";
+import { luckOf } from "./systems/wfrp4.js";
 
 const FRAME_MS = 1000 / 60;
 const GAP_MS = 350; // przerwa między rzutami z kolejki
@@ -37,6 +38,8 @@ export class Table {
     const scale = Math.min(w / TABLE_W, h / TABLE_H);
     this.view = { scale, ox: (w - TABLE_W * scale) / 2, oy: (h - TABLE_H * scale) / 2, dpr };
     this.felt = this.opts.felt === false ? null : makeFelt(w, h, dpr, tableById(this.theme));
+    const theme = tableById(this.theme);
+    if (this.opts.felt !== false && !textureReady(theme)) loadTexture(theme, () => { if (this.theme === theme.id) this.resize(true); });
     this.requestDraw();
   }
 
@@ -141,7 +144,10 @@ export class Table {
       const squash = 1 - kk * 0.24 * (1 - Math.abs(Math.cos(tumble * Math.PI)));
       let glow = null;
       if (done && !d.x && d.label !== "?") {
-        if (d.s === 20 && d.v === 20) glow = "#ffd34d";
+        const luck = d.s === 100 && this.opts.luck !== false ? luckOf(d.v) : "";
+        if (luck === "lucky") glow = "#ffcf40";
+        else if (luck === "unlucky") glow = "#8a0a06";
+        else if (d.s === 20 && d.v === 20) glow = "#ffd34d";
         else if (d.s === 20 && d.v === 1) glow = "#ff4a3a";
         else if (t.roll.target && !d.n && d.v >= t.roll.target) glow = "#ffe9a8";
       }
@@ -170,6 +176,18 @@ export class Table {
     }
   }
 
+  // Środek leżących kości w pikselach CSS względem canvasa (do przybliżenia i drobinek).
+  diceCenter() {
+    const t = this.current;
+    if (!t) return null;
+    const frame = t.sim.frames[t.sim.frames.length - 1];
+    let x = 0, y = 0;
+    for (const p of frame) { x += p[0]; y += p[1]; }
+    x /= frame.length; y /= frame.length;
+    const { scale, ox, oy, dpr } = this.view;
+    return { x: (x * scale + ox) / (dpr || 1), y: (y * scale + oy) / (dpr || 1), r: (t.sim.r * scale) / (dpr || 1) };
+  }
+
   drawTag(t, frame, r, label) {
     if (!label) return;
     const { ctx } = this;
@@ -179,7 +197,7 @@ export class Table {
       minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1]);
     }
     ctx.save();
-    ctx.font = "600 17px 'IM Fell English', Georgia, serif";
+    ctx.font = "600 17px Alegreya, Georgia, serif";
     const w = ctx.measureText(label).width + 24;
     const h = 26;
     let x = (minX + maxX) / 2 - w / 2;
