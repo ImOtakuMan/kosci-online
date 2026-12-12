@@ -8,6 +8,7 @@ import { clack } from "./sound.js";
 
 const FRAME_MS = 1000 / 60;
 const GAP_MS = 350; // przerwa między rzutami z kolejki
+const FLIPS = 2; // ile razy kość zmienia ściankę na jeden obrót (szybsze migotanie liczb)
 
 export class Table {
   // opts: { felt: true|false, onStart(roll), onSettle(roll), tag(roll) → string }
@@ -84,6 +85,8 @@ export class Table {
       hitIdx: item.animate ? 0 : sim.hits.length,
       animating: item.animate,
       settledFired: false,
+      // ostatnia ścianka toczenia: od niej kość pokazuje już prawdziwy wynik (bez nagłej podmiany na końcu)
+      landFace: sim.frames[sim.frames.length - 1].map((b) => Math.floor(b[3] * FLIPS)),
     };
     if (item.animate && this.opts.onStart) this.opts.onStart(roll);
     this.requestDraw();
@@ -123,7 +126,8 @@ export class Table {
       const tumble = A[j][3] + (B[j][3] - A[j][3]) * k;
       const sp = A[j][4];
       const settled = done || sp < 45;
-      const label = settled ? d.label : flickLabel(d, t.sim.flick[j][Math.floor(tumble) % 40]);
+      const face = Math.floor(tumble * FLIPS);
+      const label = settled || face >= t.landFace[j] ? d.label : flickLabel(d, t.sim.flick[j][face % 40]);
       const kk = Math.min(1, sp / 300);
       const squash = 1 - kk * 0.24 * (1 - Math.abs(Math.cos(tumble * Math.PI)));
       let glow = null;
