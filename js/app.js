@@ -9,7 +9,7 @@ import { RollService } from "./rolls.js";
 import { Table } from "./table.js";
 import { TABLES, tableById, paintTable, textureReady, loadTexture } from "./tables.js";
 import { system } from "./systems/index.js";
-import { ensureAudio, getSettings, setSettings, luckySound, unluckySound, messageSound } from "./sound.js";
+import { ensureAudio, getSettings, setSettings, luckySound, unluckySound, messageSound, turnSound } from "./sound.js";
 import { portraitURL } from "./portraits.js";
 import { h, $, toast, confirmBox, popMenu } from "./ui/dom.js";
 import { askCharacter, charTile } from "./ui/character.js";
@@ -26,11 +26,15 @@ import { createComms } from "./ui/comms.js";
 import { resultCard } from "./ui/result-card.js";
 import { playLuck } from "./ui/effects.js";
 import { openGroupTest, openOpposedTest, openGmNotes, summaryWindow } from "./ui/gm-tools.js";
+import { StatusStore, statusStrip, openStatusDialog } from "./ui/status.js";
+import { CombatStore, openCombatSetup, renderCombatBar } from "./ui/combat.js";
 
 let fb = null;
 let account = null;
 let library = null;
 let session = null;
+let statuses = null; // stany i rany krytyczne (js/ui/status.js)
+let combat = null; // kolejka walki (js/ui/combat.js)
 let rolls = null;
 let view = "";
 let pendingCode = null;
@@ -258,6 +262,7 @@ function afterJoin() {
   rolls = new RollService(fb, session);
   wireSession();
   startComms();
+  startCombatAndStatus();
   trackSystem();
   rolls.start();
   fillCampaign();
@@ -334,6 +339,10 @@ function route() {
 
 function closeSession() {
   if (rolls) rolls.close();
+  if (statuses) statuses.stop();
+  if (combat) combat.stop();
+  statuses = null;
+  combat = null;
   if (messages) messages.close();
   if (mirror) mirror.close();
   mirror = null;
@@ -943,6 +952,7 @@ function renderSeats() {
   $("sheetBtn").hidden = !!(session.me && session.me.noChar) && !session.isGM;
   const notice = $("gmNoticeTable");
   notice.hidden = !gmNotice(notice);
+  renderCombat();
   if (trayApi) trayApi.refresh();
 }
 
@@ -1019,6 +1029,35 @@ function renderHistoryNow() {
 }
 
 // ---------- czat i wiadomości ----------
+
+// Stany postaci przy portretach i kolejka walki nad stołem.
+function startCombatAndStatus() {
+  statuses = new StatusStore(fb, session);
+  statuses.addEventListener("change", () => { if (view === "session") renderSeats(); });
+  statuses.start();
+  combat = new CombatStore(fb, session);
+  combat.addEventListener("change", (e) => {
+    renderCombat();
+    const prev = e.detail.prev;
+    const now = combat.data;
+    if (!prev && !now) return;
+    if (!prev && now) { if (comms) comms.system("Zaczyna się walka! Runda 1."); }
+    else if (prev && !now) { if (comms) comms.system("Koniec walki."); return; }
+    else if ((prev.round || 1) !== (now.round || 1) && comms) comms.system("Runda " + now.round + ".");
+    const cur = combat.current;
+    const changed = !prev || prev.turn !== now.turn || prev.round !== now.round;
+    if (changed && cur && cur.uid === session.uid && view === "session") {
+      turnSound();
+      toast("Twoja kolej w walce!");
+    }
+  });
+  combat.start();
+}
+
+function renderCombat() {
+  if (!combat || !session) return;
+  renderCombatBar($("combatBar"), session, combat);
+}
 
 function startComms() {
   messages = new Messages(fb, session);
@@ -1128,6 +1167,9 @@ $("gmToolsBtn").addEventListener("click", (e) => {
     { label: "Test przeciwstawny…", onclick: startOpposedTest },
     { label: "Wiadomość do kilku graczy…", onclick: () => comms && comms.compose([]) },
     { label: "Notatki Mistrza Gry", onclick: () => openGmNotes(fb, session) },
+    combat && combat.active
+      ? { label: "Zakończ walkę", onclick: async () => { if (await confirmBox("Zakończyć walkę?", "Zakończ")) combat.end(); } }
+      : { label: "⚔ Zacznij walkę…", onclick: () => openCombatSetup(fb, session, combat).catch((er) => toast(er.message, "err")) },
   ]);
 });
 
@@ -1155,6 +1197,8 @@ $("soundBtn").addEventListener("click", openSettings);
 
 setPlayerActions({
   openSheet: (uid) => openSheetWindow(uid),
+  statusStrip: (uid, m) => (statuses ? statusStrip(statuses, uid, () => openStatusDialog(statuses, uid, m.char || m.player)) : null),
+  openStatus: (uid, m) => statuses && openStatusDialog(statuses, uid, m.char || m.player),
   unread: (uid) => (messages ? messages.unreadFrom(uid) : 0),
   canMessage,
   message: (uid) => { if (comms) comms.openPrivate(uid); },
@@ -1172,7 +1216,7 @@ setPlayerActions({
   }
   account = new Account(fb);
   library = new Library(fb);
-  window.__kosci = { fb, account, sheetViews, highlightFor, afterSettle, doTest, performRequest, rerollTest, startGroupTest, startOpposedTest, historyRolls, get rolls() { return rolls; }, get table() { return table; }, get comms() { return comms; }, get messages() { return messages; }, get session() { return session; } }; // do testów w konsoli
+  window.__kosci = { fb, account, sheetViews, highlightFor, afterSettle, doTest, performRequest, rerollTest, startGroupTest, startOpposedTest, historyRolls, get rolls() { return rolls; }, get table() { return table; }, get comms() { return comms; }, get messages() { return messages; }, get session() { return session; }, get statuses() { return statuses; }, get combat() { return combat; } }; // do testów w konsoli
   const params = new URL(location.href).searchParams;
   const code = params.get("lobby") || params.get("pokoj");
   if (code && normalizeCode(code).length >= 3) pendingCode = normalizeCode(code);
