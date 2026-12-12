@@ -1,5 +1,5 @@
 // Tacka z kośćmi: graficzne kości, pula przygotowywanego rzutu z licznikami,
-// modyfikator (co 10), próg sukcesu, tryb rzutu i szybki test procentowy WFRP.
+// modyfikator (co 10), tryb rzutu i własny zapis. Testy cech i umiejętności idą z karty postaci.
 
 import { h } from "./dom.js";
 import { DICE_TYPES, shapePoints, parseExpr, formatExpr } from "../dice.js";
@@ -32,17 +32,14 @@ export function dieSVG(sides, skin, text) {
 // opts: { skin(): id, isGM(): bool, onRoll(expr, mode, extra) → Promise }
 export function createTray(root, opts) {
   const pool = Object.fromEntries(DICE_TYPES.map((s) => [s, 0]));
-  const st = { mod: 0, target: "", mode: "public" };
+  const st = { mod: 0, mode: "public" };
 
   const diceRow = h("div", { class: "dice-row" });
   const poolRow = h("div", { class: "pool" });
   const rollBtn = h("button", { type: "button", class: "btn primary roll-btn" });
   const modOut = h("output");
   const modeSeg = h("div", { class: "seg mode-seg", role: "group", "aria-label": "Tryb rzutu" });
-  const targetSel = h("select", {},
-    h("option", { value: "" }, "—"), ...[2, 3, 4, 5, 6].map((n) => h("option", { value: String(n) }, n + "+")));
-  const skillIn = h("input", { type: "number", min: "1", max: "100", placeholder: "45", class: "skill-in", "aria-label": "Wartość umiejętności" });
-  const exprIn = h("input", { autocomplete: "off", spellcheck: "false", placeholder: "Własny rzut: 2k6+1k8+3, 10k6>=4, k%" });
+  const exprIn = h("input", { autocomplete: "off", spellcheck: "false", placeholder: "Własny rzut: 2k6+1k8+3, k%, 1k100" });
   const error = h("p", { class: "error", hidden: true });
 
   const buttons = {};
@@ -66,8 +63,8 @@ export function createTray(root, opts) {
   }
 
   const modeOptions = () => opts.isGM()
-    ? [["public", "Publiczny", "Wszyscy widzą wynik"], ["private", "Prywatny GM", "Rzut i wynik widzisz tylko Ty"]]
-    : [["public", "Publiczny", "Wszyscy widzą wynik"], ["hidden", "Ukryty", "Wynik zobaczy tylko GM, nawet Ty go nie poznasz"]];
+    ? [["public", "Publiczny", "Wszyscy widzą wynik"], ["private", "Prywatny", "Rzut i wynik widzisz tylko Ty"]]
+    : [["public", "Publiczny", "Wszyscy widzą wynik"], ["private", "Prywatny", "Wynik widzisz Ty i Mistrz Gry"], ["hidden", "Ukryty", "Wynik zobaczy tylko GM, nawet Ty go nie poznasz"]];
 
   function buildExpr() {
     const parts = [];
@@ -77,8 +74,7 @@ export function createTray(root, opts) {
     }
     if (!parts.length) return "";
     let e = parts.join("+");
-    if (st.target) e += ">=" + st.target;
-    else if (st.mod) e += (st.mod > 0 ? "+" : "") + st.mod;
+    if (st.mod) e += (st.mod > 0 ? "+" : "") + st.mod;
     return e;
   }
 
@@ -104,7 +100,6 @@ export function createTray(root, opts) {
       type: "button", class: (st.mode === m ? "on " : "") + m, title: tip,
       onclick: () => { st.mode = m; render(); },
     }, label)));
-    targetSel.value = st.target;
 
     const e = buildExpr();
     let pretty = "";
@@ -140,20 +135,6 @@ export function createTray(root, opts) {
       render();
     }
   });
-  targetSel.addEventListener("change", () => { st.target = targetSel.value; render(); });
-
-  const wfrpForm = h("form", { class: "wfrp", onsubmit: (e) => {
-    e.preventDefault();
-    const skill = Math.round(Number(skillIn.value));
-    if (!(skill >= 1 && skill <= 150)) { showError("Wpisz wartość umiejętności od 1 do 150."); skillIn.focus(); return; }
-    localStorage.setItem("kosci.skill", String(skill));
-    const target = Math.max(0, skill + st.mod);
-    doRoll("1k100", { test: { label: "Szybki test", base: skill, mod: st.mod, target } });
-  } },
-    h("span", { class: "wfrp-title", text: "Test procentowy" }),
-    h("label", {}, "Umiejętność", skillIn),
-    h("button", { type: "submit", class: "btn" }, "Testuj k100"));
-  skillIn.value = localStorage.getItem("kosci.skill") || "";
 
   const exprForm = h("form", { class: "expr", onsubmit: async (e) => {
     e.preventDefault();
@@ -171,14 +152,13 @@ export function createTray(root, opts) {
         h("button", { type: "button", onclick: () => { st.mod = Math.min(60, st.mod + 10); render(); } }, "+")),
       h("button", { type: "button", class: "btn small ghost", onclick: () => {
         for (const s of DICE_TYPES) pool[s] = 0;
-        Object.assign(st, { mod: 0, target: "" });
+        st.mod = 0;
         render();
       } }, "Wyczyść")),
     h("div", { class: "options" },
       modeSeg,
-      h("label", { class: "target" }, "Sukces od", targetSel),
       rollBtn),
-    h("div", { class: "tray-bottom" }, wfrpForm, exprForm),
+    h("div", { class: "tray-bottom" }, exprForm),
     error);
   render();
   return { refresh: render };

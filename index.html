@@ -7,9 +7,12 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 1l14 8v14l-14 8-14-8V9z' fill='%23b8862b'/%3E%3Cpath d='M16 7l8 13H8z' fill='%23fff3d6'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&display=swap" rel="stylesheet" />
+  <!-- Cinzel (nagłówki) i Alegreya / Alegreya SC (tekst): pełne polskie znaki (latin-ext) -->
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Alegreya:ital,wght@0,400;0,500;0,700;1,400&family=Alegreya+SC:wght@400;500;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="sheet.css" />
+  <link rel="stylesheet" href="stol.css" />
+  <link rel="stylesheet" href="motyw.css" />
 </head>
 <body>
   <div id="loading" class="loading">
@@ -121,9 +124,10 @@
       <span class="spacer"></span>
       <span class="conn"></span>
       <button id="sheetBtn" class="btn small" type="button">Karta postaci</button>
+      <button id="gmToolsBtn" class="btn small" type="button" hidden>Narzędzia GM ▾</button>
       <button id="tableBtn" class="btn small" type="button" hidden>Wygląd stołu</button>
       <button id="skinBtn" class="btn small" type="button">Moje kości</button>
-      <button id="soundBtn" class="btn small icon" type="button" title="Dźwięk">🔊</button>
+      <button id="soundBtn" class="btn small icon" type="button" title="Dźwięk i efekty">⚙</button>
       <button id="endBtn" class="btn small danger" type="button" hidden>Zakończ sesję</button>
       <button class="btn small ghost backBtn" type="button">Wyjdź</button>
     </header>
@@ -132,14 +136,19 @@
       <div class="table-col">
         <div id="requests" class="requests" hidden></div>
         <div class="table-frame">
-          <canvas id="table"></canvas>
+          <div class="table-stage"><canvas id="table"></canvas></div>
           <div id="banner" class="banner" hidden></div>
+          <div id="resultSlot" class="result-slot"></div>
+          <div class="table-corners" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          <img class="tavern-decor candle" src="assets/stol/swieca.png" alt="" />
+          <img class="tavern-decor scroll" src="assets/stol/zwoj.png" alt="" />
+          <img class="tavern-decor coins" src="assets/stol/monety.png" alt="" />
+          <img class="tavern-decor tankard" src="assets/stol/kufel.png" alt="" />
           <div id="gmNoticeTable" class="table-notice" hidden></div>
         </div>
         <div id="tray" class="tray panel wood"></div>
       </div>
-      <aside class="history-panel panel parchment">
-        <h2>Kronika rzutów <small>kliknij wpis, by powtórzyć</small></h2>
+      <aside id="comms" class="history-panel panel parchment">
         <ol id="history"></ol>
       </aside>
     </div>

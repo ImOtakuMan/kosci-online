@@ -274,27 +274,28 @@ export function createSheet(opts) {
   }
 
   // Podświetla testowaną cechę/umiejętność kolorem wyniku (success, fail, crit, fumble).
-  function highlight(key, outcome, ms = 7000) {
-    root.querySelectorAll('[data-test="' + CSS.escape(key) + '"]').forEach((el) => flash(el, outcome, ms));
+  // luck: "lucky" | "unlucky" | "" — przy Szczęściu i Pechu komórka dostaje dodatkowy efekt.
+  function highlight(key, outcome, ms = 7000, luck = "") {
+    root.querySelectorAll('[data-test="' + CSS.escape(key) + '"]').forEach((el) => flash(el, outcome, ms, luck));
   }
 
-  // Zwykły rzut k100: pokazuje, przy których cechach wynik byłby sukcesem, a przy których porażką.
   // Zwykły rzut k100: każda wartość na karcie (cechy i umiejętności) świeci tak, jakby to był
   // test przeciw niej: zielono sukces, czerwono porażka, złoto i ciemnoczerwono przy dublecie.
   function hint(value, ms = 7000) {
     root.querySelectorAll("[data-test]").forEach((el) => {
       const t = W.testable(rec.data, el.dataset.test);
       if (!t || !(t.value > 0)) return;
-      flash(el, W.resolve(value, t.value).outcome, ms);
+      flash(el, W.resolve(value, t.value).outcome, ms, W.luckOf(value));
     });
   }
 
-  function flash(el, cls, ms) {
-    el.classList.remove("hl-success", "hl-fail", "hl-crit", "hl-fumble", "hl-hint-ok", "hl-hint-bad");
+  function flash(el, cls, ms, luck = "") {
+    el.classList.remove("hl-success", "hl-fail", "hl-crit", "hl-fumble", "hl-hint-ok", "hl-hint-bad", "hl-lucky", "hl-unlucky");
     void el.offsetWidth;
     el.classList.add("hl-" + cls);
+    if (luck) el.classList.add("hl-" + luck);
     clearTimeout(el._hl);
-    el._hl = setTimeout(() => el.classList.remove("hl-" + cls), ms);
+    el._hl = setTimeout(() => el.classList.remove("hl-" + cls, "hl-lucky", "hl-unlucky"), ms);
   }
 
   update(rec);

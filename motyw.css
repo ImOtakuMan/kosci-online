@@ -1,0 +1,119 @@
+/* Motyw „Karczma”: grafiki z assets/stol/. Każdy element to osobny plik, więc inny wygląd
+   to podmiana zmiennych niżej (albo inny plik motywu) bez ruszania układu w style.css. */
+
+:root {
+  --tex-wood: url("assets/stol/drewno.jpg");
+  --tex-leather: url("assets/stol/skora.jpg");
+  --tex-parch: url("assets/stol/pergamin.jpg");
+  --img-corner: url("assets/stol/naroznik.png");
+  --img-frame: url("assets/stol/rama.png");
+  --ico-mail: url("assets/stol/ikony/list.png");
+  --ico-cog: url("assets/stol/ikony/ustawienia.png");
+  --ico-die: url("assets/stol/ikony/kosc.png");
+  --ico-book: url("assets/stol/ikony/ksiega.png");
+  --ico-quill: url("assets/stol/ikony/pioro.png");
+  --ico-crown: url("assets/stol/ikony/korona.png");
+  --ico-scroll: url("assets/stol/ikony/zwoj.png");
+  --ico-hourglass: url("assets/stol/ikony/klepsydra.png");
+}
+
+/* ---------- materiały ---------- */
+
+body {
+  background:
+    radial-gradient(1200px 700px at 50% -10%, rgba(120, 70, 30, 0.28), transparent 70%),
+    linear-gradient(rgba(12, 7, 4, 0.62), rgba(10, 6, 3, 0.8)),
+    var(--tex-wood) 0 0 / 560px repeat,
+    var(--bg);
+  background-attachment: fixed;
+}
+
+.wood {
+  background:
+    linear-gradient(180deg, rgba(255, 230, 190, 0.05), rgba(0, 0, 0, 0.35)),
+    var(--tex-wood) 0 0 / 420px repeat,
+    var(--wood-1);
+}
+
+.parchment, .parchment-dialog, .result-card, .banner {
+  background-image:
+    radial-gradient(ellipse at 30% 20%, rgba(255, 255, 255, 0.22), transparent 60%),
+    radial-gradient(ellipse at 80% 90%, rgba(120, 80, 30, 0.18), transparent 55%),
+    var(--tex-parch);
+  background-size: auto, auto, 520px;
+  background-color: var(--parch-1);
+}
+
+/* ---------- stół: dębowa rama, mosiężne narożniki ---------- */
+
+.table-frame {
+  background:
+    linear-gradient(135deg, rgba(255, 230, 190, 0.08), rgba(0, 0, 0, 0.42)),
+    var(--tex-wood) 0 0 / 380px repeat,
+    #3a2414;
+}
+.table-corners { position: absolute; inset: -6px; pointer-events: none; z-index: 3; }
+.table-corners i {
+  position: absolute; width: 64px; height: 64px;
+  background: var(--img-corner) center / contain no-repeat;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.6));
+}
+.table-corners i:nth-child(1) { left: 0; top: 0; }
+.table-corners i:nth-child(2) { right: 0; top: 0; transform: scaleX(-1); }
+.table-corners i:nth-child(3) { left: 0; bottom: 0; transform: scaleY(-1); }
+.table-corners i:nth-child(4) { right: 0; bottom: 0; transform: scale(-1, -1); }
+
+/* ozdoby karczmy przy stole */
+.tavern-decor { position: absolute; pointer-events: none; z-index: 4; filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.55)); }
+.tavern-decor.candle { width: 58px; left: -34px; top: -46px; }
+.tavern-decor.tankard { width: 70px; right: -30px; bottom: -26px; }
+.tavern-decor.coins { width: 58px; left: -22px; bottom: -18px; }
+.tavern-decor.scroll { width: 92px; left: 90px; top: -34px; transform: rotate(-8deg); }
+@media (max-width: 1100px) { .tavern-decor { display: none; } }
+
+/* ---------- portrety w ramach ---------- */
+
+.portrait-frame { border-color: transparent; outline: 0; background-clip: padding-box; }
+.portrait-frame::after {
+  content: ""; position: absolute; inset: -9px -8px; pointer-events: none;
+  background: var(--img-frame) center / 100% 100% no-repeat;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55));
+}
+.player.is-gm .portrait-frame { outline: 0; }
+.player.is-gm .portrait-frame::after { filter: drop-shadow(0 0 6px rgba(245, 190, 70, 0.9)) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55)); }
+.player.table .portrait-frame { margin: 8px auto 4px; }
+.portrait-frame .dot, .portrait-frame .mail-badge, .portrait-frame svg { z-index: 3; }
+
+/* ---------- przyciski: drewno, mosiądz przy najechaniu, wciśnięcie ---------- */
+
+.btn {
+  background:
+    linear-gradient(rgba(255, 220, 160, 0.12), rgba(0, 0, 0, 0.35)),
+    var(--tex-wood) center / 260px,
+    #3a2717;
+  box-shadow: inset 0 1px 0 rgba(255, 220, 160, 0.2), inset 0 0 0 1px #7a5a34, 0 2px 4px rgba(0, 0, 0, 0.45);
+}
+.btn:hover:not(:disabled) { filter: none; box-shadow: inset 0 1px 0 rgba(255, 230, 170, 0.35), inset 0 0 0 1px #c99a3c, 0 0 8px rgba(201, 154, 60, 0.35); color: #fff1cf; }
+.btn:active:not(:disabled) { box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.6), inset 0 0 0 1px #c99a3c; }
+.btn.primary {
+  background: linear-gradient(#f0cd78, #b88a2c 55%, #8c6418);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 0 0 1px #6e4c10, 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+.btn.primary:hover:not(:disabled) { color: #2a1a06; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), inset 0 0 0 1px #6e4c10, 0 0 12px rgba(255, 205, 90, 0.6); }
+.btn.ghost { background: transparent; }
+
+/* ---------- ikony ---------- */
+
+.ico { display: inline-block; width: 1.25em; height: 1.25em; vertical-align: -0.28em; background: center / contain no-repeat; }
+#soundBtn { font-size: 0; width: 38px; background-image: var(--ico-cog), linear-gradient(rgba(255, 220, 160, 0.12), rgba(0, 0, 0, 0.35)), var(--tex-wood); background-size: 24px, auto, 260px; background-position: center; background-repeat: no-repeat, no-repeat, repeat; }
+#gmToolsBtn::before, #sheetBtn::before { content: ""; display: inline-block; width: 18px; height: 18px; margin-right: 6px; vertical-align: -3px; background: center / contain no-repeat; }
+#gmToolsBtn::before { background-image: var(--ico-crown); }
+#sheetBtn::before { background-image: var(--ico-book); }
+.comm-tab::before { content: ""; display: inline-block; width: 16px; height: 16px; margin-right: 4px; vertical-align: -3px; background: center / contain no-repeat; }
+.comm-tab[data-tab="rolls"]::before { background-image: var(--ico-die); }
+.comm-tab[data-tab="chat"]::before { background-image: var(--ico-quill); }
+.comm-tab[data-tab="private"]::before { background-image: var(--ico-mail); }
+.comm-tab[data-tab="system"]::before { background-image: var(--ico-scroll); }
+.mail-badge { font-size: 0; gap: 3px; padding: 0 6px 0 3px; }
+.mail-badge::before { content: ""; width: 18px; height: 18px; background: var(--ico-mail) center / contain no-repeat; }
+.request:not(.mine) > span::before { content: ""; display: inline-block; width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px; background: var(--ico-hourglass) center / contain no-repeat; }

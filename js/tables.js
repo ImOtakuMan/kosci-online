@@ -8,6 +8,8 @@ export const TABLES = [
   { id: "hammer", name: "Młot Sigmara", desc: "Granat i złoty młot Ghal Maraz", colors: ["#25344f", "#1a263c", "#0a1020"], ink: "rgba(235,200,120,0.10)", emblem: "hammer" },
   { id: "dwarf", name: "Karak", desc: "Kamień krasnoludzkiej twierdzy, kowadło i runy", colors: ["#4b4842", "#38352f", "#1a1815"], ink: "rgba(230,190,120,0.10)", emblem: "anvil" },
   { id: "loren", name: "Athel Loren", desc: "Mech leśnych elfów i krąg liści", colors: ["#33492a", "#263a1f", "#0f1a0c"], ink: "rgba(210,230,160,0.09)", emblem: "leaves" },
+  { id: "leather", name: "Skórzana mata", desc: "Wytarta skóra na kości, jak w karczmie", colors: ["#5a2c1c", "#3f1e13", "#1a0b06"], ink: "rgba(230,190,120,0.10)", emblem: "compass", texture: "assets/stol/skora.jpg", tile: 0.9 },
+  { id: "oak", name: "Dębowy blat", desc: "Stary, porysowany stół z ciemnego dębu", colors: ["#4a2f1b", "#36210f", "#160c05"], ink: "rgba(240,200,130,0.10)", emblem: "compass", texture: "assets/stol/drewno.jpg", tile: 1.1 },
   { id: "chaos", name: "Gwiazda Chaosu", desc: "Czerń, krew i ośmioramienna gwiazda", colors: ["#2b1a2e", "#1c1020", "#08040a"], ink: "rgba(200,60,50,0.16)", emblem: "chaos" },
 ];
 
@@ -15,9 +17,31 @@ export function tableById(id) {
   return TABLES.find((t) => t.id === id) || TABLES[0];
 }
 
+// Tekstury stołów (osobne pliki w assets/stol/): wczytywane raz, potem stół rysuje się od nowa.
+const textures = new Map(); // src → { img, ready, waiting: [] }
+export function textureReady(theme) {
+  const e = theme && theme.texture && textures.get(theme.texture);
+  return !theme || !theme.texture || !!(e && e.ready);
+}
+export function loadTexture(theme, cb) {
+  if (!theme || !theme.texture) return;
+  let e = textures.get(theme.texture);
+  if (!e) {
+    e = { img: new Image(), ready: false, waiting: [] };
+    textures.set(theme.texture, e);
+    e.img.onload = () => { e.ready = true; e.waiting.splice(0).forEach((f) => f()); };
+    e.img.onerror = () => { e.waiting.length = 0; };
+    e.img.src = theme.texture;
+  }
+  if (e.ready) cb();
+  else e.waiting.push(cb);
+}
+
 // Rysuje całe tło stołu (sukno, ziarno, znak) na płótnie w × h.
 export function paintTable(g, w, h, theme, dpr = 1) {
   const t = theme || TABLES[0];
+  const tex = t.texture && textures.get(t.texture);
+  if (tex && tex.ready) { paintTextured(g, w, h, t, tex.img, dpr); return; }
   const grad = g.createRadialGradient(w * 0.5, h * 0.45, h * 0.1, w * 0.5, h * 0.5, Math.max(w, h) * 0.75);
   grad.addColorStop(0, t.colors[0]);
   grad.addColorStop(0.6, t.colors[1]);
@@ -34,6 +58,33 @@ export function paintTable(g, w, h, theme, dpr = 1) {
     d[i] += n; d[i + 1] += n; d[i + 2] += n;
   }
   g.putImageData(img, 0, 0);
+  g.save();
+  g.translate(w / 2, h / 2);
+  const R = Math.min(w, h) * 0.3;
+  g.strokeStyle = t.ink;
+  g.fillStyle = t.ink;
+  g.lineWidth = 2 * dpr;
+  g.lineJoin = "round";
+  g.lineCap = "round";
+  ring(g, R);
+  (EMBLEMS[t.emblem] || EMBLEMS.compass)(g, R * 0.9, dpr);
+  g.restore();
+}
+
+// Stół z tekstury: kafelki obrazu, przyciemnione brzegi i delikatny znak na środku.
+function paintTextured(g, w, h, t, img, dpr) {
+  const size = Math.max(64, h * (t.tile || 1));
+  const s = size / img.naturalHeight;
+  const pat = g.createPattern(img, "repeat");
+  pat.setTransform(new DOMMatrix([s, 0, 0, s, 0, 0]));
+  g.fillStyle = pat;
+  g.fillRect(0, 0, w, h);
+  const v = g.createRadialGradient(w * 0.5, h * 0.48, h * 0.2, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
+  v.addColorStop(0, "rgba(255,220,160,0.06)");
+  v.addColorStop(0.6, "rgba(0,0,0,0.12)");
+  v.addColorStop(1, "rgba(0,0,0,0.62)");
+  g.fillStyle = v;
+  g.fillRect(0, 0, w, h);
   g.save();
   g.translate(w / 2, h / 2);
   const R = Math.min(w, h) * 0.3;

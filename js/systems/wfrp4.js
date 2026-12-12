@@ -25,16 +25,54 @@ export const BASIC_SKILLS = [
   ["wystepy", "Występy", "Ogd"], ["zastraszanie", "Zastraszanie", "S"],
 ];
 
-// Trudność testu (podręcznik 4 ed.): modyfikator do wartości testowanej.
+// ---------- zasady naszego stołu (konfiguracja) ----------
+// Wszystkie progi i skale są tutaj, żeby dało się je zmienić bez grzebania w logice.
+export const RULES = {
+  luckyMax: 3,        // 01–03: Szczęście, test zawsze udany
+  unluckyMin: 97,     // 97–100: Pech, test zawsze nieudany
+  critOnDouble: true, // dublet (11, 22, … 99, 100) to krytyczny sukces albo krytyczna porażka
+  customModMin: -100, // zakres własnego modyfikatora GM
+  customModMax: 100,
+};
+
+// Trudność testu w skali naszego stołu: [id, nazwa, modyfikator].
 export const DIFFICULTIES = [
-  ["very_easy", "Bardzo łatwy", 60], ["easy", "Łatwy", 40], ["average", "Przeciętny", 20],
-  ["challenging", "Wymagający", 0], ["difficult", "Trudny", -10], ["hard", "Bardzo trudny", -20],
-  ["very_hard", "Ekstremalnie trudny", -30],
+  ["very_easy", "Bardzo łatwy", 30], ["easy", "Łatwy", 20], ["routine", "Rutynowy", 10],
+  ["average", "Przeciętny", 0], ["challenging", "Wymagający", -10], ["difficult", "Trudny", -20],
+  ["hard", "Bardzo trudny", -30],
 ];
-export const DEFAULT_DIFF = "challenging";
+export const DEFAULT_DIFF = "average";
+// Skala z pierwszej wersji karty (podręcznik 4 ed.). Stare wpisy kroniki zapisały tylko id trudności,
+// więc do ich opisu używamy tej tabeli (nowe wpisy mają też zapisany sam modyfikator).
+const LEGACY_DIFFICULTIES = {
+  very_easy: 60, easy: 40, average: 20, challenging: 0, difficult: -10, hard: -20, very_hard: -30,
+};
+const LEGACY_NAMES = {
+  very_easy: "Bardzo łatwy", easy: "Łatwy", average: "Przeciętny", challenging: "Wymagający",
+  difficult: "Trudny", hard: "Bardzo trudny", very_hard: "Ekstremalnie trudny",
+};
 export function difficulty(id) {
   return DIFFICULTIES.find((d) => d[0] === id) || DIFFICULTIES.find((d) => d[0] === DEFAULT_DIFF);
 }
+// Opis trudności zapisanej w teście: { diff, dm } (nowe) albo { diff } (stare wpisy).
+export function difficultyOf(t) {
+  if (!t || !t.diff) return null;
+  if (Number.isFinite(t.dm)) {
+    const d = DIFFICULTIES.find((x) => x[0] === t.diff);
+    return [t.diff, d ? d[1] : "Trudność", t.dm];
+  }
+  if (t.diff in LEGACY_DIFFICULTIES) return [t.diff, LEGACY_NAMES[t.diff], LEGACY_DIFFICULTIES[t.diff]];
+  return difficulty(t.diff);
+}
+
+// Szczęście i Pech dla każdego rzutu k100 (także zwykłego, bez testu).
+export function luckOf(roll) {
+  const v = roll === 0 ? 100 : roll;
+  if (v <= RULES.luckyMax) return "lucky";
+  if (v >= RULES.unluckyMin) return "unlucky";
+  return "";
+}
+export const LUCK_TEXT = { lucky: "Szczęście!", unlucky: "Pech!" };
 
 export const HIT_LOCATIONS = [["01–09", "Głowa"], ["10–24", "Lewa ręka"], ["25–44", "Prawa ręka"], ["45–79", "Korpus"], ["80–89", "Lewa noga"], ["90–00", "Prawa noga"]];
 
@@ -124,21 +162,32 @@ export function testable(d, key) {
   return null;
 }
 
-// Rozstrzygnięcie testu k100 według 4 ed.:
-//  - sukces, gdy wynik ≤ wartość testu; 01–05 zawsze sukces, 96–00 zawsze porażka,
-//  - Poziomy Sukcesu (PS) = dziesiątki celu − dziesiątki wyniku,
-//  - dublet (11, 22, … 99, 00) to krytyk: przy sukcesie krytyczny sukces, przy porażce krytyczna porażka.
+// Rozstrzygnięcie testu k100 (4 ed. z zasadami naszego stołu):
+//  - sukces, gdy wynik ≤ wartość testu (00 liczy się jako 100),
+//  - Szczęście (01–03) to zawsze sukces, Pech (97–100) zawsze porażka,
+//  - Poziomy Sukcesu (PS) = dziesiątki celu − dziesiątki wyniku. Wynik testu i PS to dwie różne rzeczy:
+//    0 PS bywa sukcesem (55 przeciw 52) i porażką (55 przeciw 58),
+//  - dublet (11, 22, … 99, 100) to krytyk: przy sukcesie krytyczny sukces, przy porażce krytyczna porażka.
 export function resolve(roll, target) {
   const v = roll === 0 ? 100 : roll;
+  const luck = luckOf(v);
   let success = v <= target;
-  if (v <= 5) success = true;
-  if (v >= 96) success = false;
+  if (luck === "lucky") success = true;
+  if (luck === "unlucky") success = false;
   let sl = Math.floor(target / 10) - Math.floor(v / 10);
   if (success && sl < 0) sl = 0;
   if (!success && sl > 0) sl = 0;
-  const double = v === 100 || (v % 11 === 0);
+  const double = RULES.critOnDouble && (v === 100 || v % 11 === 0);
   const outcome = double ? (success ? "crit" : "fumble") : success ? "success" : "fail";
-  return { success, sl, double, outcome, roll: v, target };
+  return { success, sl, double, luck, outcome, roll: v, target };
+}
+
+// Test przeciwstawny: wygrywa więcej PS, przy remisie wyższa wartość testu,
+// a przy pełnym remisie wynik jest nierozstrzygnięty (GM decyduje albo powtarza).
+export function opposed(a, b) {
+  if (a.sl !== b.sl) return a.sl > b.sl ? "a" : "b";
+  if (a.target !== b.target) return a.target > b.target ? "a" : "b";
+  return "tie";
 }
 
 export const OUTCOME_TEXT = { success: "Sukces", fail: "Porażka", crit: "Krytyczny sukces", fumble: "Krytyczna porażka" };
@@ -146,5 +195,5 @@ export const OUTCOME_TEXT = { success: "Sukces", fail: "Porażka", crit: "Krytyc
 export function slText(r) {
   if (r.sl > 0) return "+" + r.sl;
   if (r.sl < 0) return "\u2212" + -r.sl;
-  return r.success ? "+0" : "\u22120";
+  return "0";
 }

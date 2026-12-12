@@ -1,7 +1,7 @@
 // Postacie graczy.
 //  - Biblioteka konta: characters/{uid}/{id}. Gracz tworzy, edytuje i usuwa tam swoje postacie.
-//  - Kampania: lobbies/{kod}/sheets/{uid}. Przy dołączeniu do kampanii postać jest KOPIOWANA,
-//    więc zmiany w jednej kampanii nie wpływają na tę samą postać w innej kampanii ani w bibliotece.
+//  - Kampania: lobbies/{kod}/sheets/{uid}. Przy dołączeniu postać jest kopiowana, a potem SheetMirror
+//    trzyma kopię i bibliotekę razem w obie strony (nowsza wersja wygrywa).
 // Każda zmiana pola zapisuje się od razu tylko pod swoją ścieżką, więc gracz i GM mogą
 // jednocześnie edytować różne pola tej samej karty bez nadpisywania się nawzajem.
 
@@ -72,4 +72,55 @@ export class SheetStore {
   }
 
   setMeta(patch) { return this.touch(patch); }
+}
+
+// Ta sama postać w bibliotece konta i w kampanii: trzymane razem w obie strony.
+// Działa u właściciela postaci, gdy jest w kampanii. Nowsza wersja (updatedAt) zastępuje starszą,
+// więc zmiany z sesji (także GM) trafiają do biblioteki, a zmiany z biblioteki do kampanii.
+const SYNCED = ["name", "race", "portrait", "system", "data"];
+
+function stable(v) {
+  if (v === null || typeof v !== "object") return JSON.stringify(v === undefined ? null : v);
+  if (Array.isArray(v)) return "[" + v.map(stable).join(",") + "]";
+  return "{" + Object.keys(v).sort().filter((k) => v[k] !== undefined && v[k] !== null).map((k) => JSON.stringify(k) + ":" + stable(v[k])).join(",") + "}";
+}
+
+export function sameSheet(a, b) {
+  return SYNCED.every((k) => stable(a[k]) === stable(b[k]));
+}
+
+export class SheetMirror {
+  constructor(fb, libPath, campPath, { onFromLibrary } = {}) {
+    this.fb = fb;
+    this.libPath = libPath;
+    this.campPath = campPath;
+    this.onFromLibrary = onFromLibrary;
+    this.lib = undefined;
+    this.camp = undefined;
+    this.unsubs = [];
+  }
+
+  start() {
+    const { db } = this.fb;
+    this.unsubs.push(db.onValue(this.fb.ref(this.libPath), (s) => { this.lib = s.val(); this.sync(); }, () => {}));
+    this.unsubs.push(db.onValue(this.fb.ref(this.campPath), (s) => { this.camp = s.val(); this.sync(); }, () => {}));
+    return this;
+  }
+
+  sync() {
+    const { lib, camp } = this;
+    if (!lib || !camp || sameSheet(lib, camp)) return;
+    const a = lib.updatedAt || 0, b = camp.updatedAt || 0;
+    if (a === b) return;
+    const [src, dest] = b > a ? [camp, this.libPath] : [lib, this.campPath];
+    const patch = { updatedAt: src.updatedAt || 0 };
+    for (const k of SYNCED) patch[k] = src[k] === undefined ? null : src[k];
+    this.fb.db.update(this.fb.ref(dest), patch).catch((e) => console.warn("Synchronizacja karty:", e));
+    if (dest === this.campPath && this.onFromLibrary) this.onFromLibrary(src);
+  }
+
+  close() {
+    this.unsubs.forEach((u) => u());
+    this.unsubs = [];
+  }
 }

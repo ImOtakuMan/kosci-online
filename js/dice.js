@@ -468,7 +468,10 @@ export function sanitizeRoll(raw, id) {
     uid: String(raw.uid || ""),
     mode: ["public", "hidden", "private"].includes(raw.mode) ? raw.mode : "public",
     name: String(raw.name || "Ktoś").slice(0, 24),
-    char: String(raw.char || "").slice(0, 32),
+    char: String(raw.char || "").slice(0, 40),
+    portrait: String(raw.portrait || "").slice(0, 40),
+    rr: String(raw.rr || "").slice(0, 40), // przerzut: id poprzedniego rzutu
+    fortune: !!raw.fortune, // przerzut za Punkt Szczęścia
     skin: String(raw.skin || "classic").slice(0, 24),
     expr: String(raw.expr || "").slice(0, 80),
     dice,
@@ -496,5 +499,9 @@ export function sanitizeTest(t) {
     mod: n(t.mod),
     target: n(t.target),
     req: str(t.req, 40),
+    grp: str(t.grp, 40), // test grupowy
+    opp: str(t.opp, 40), // test przeciwstawny
+    // modyfikator trudności zapisany liczbą (stare wpisy mają tylko id trudności)
+    dm: t.dm === undefined || t.dm === null || t.dm === "" ? undefined : n(t.dm),
   };
 }

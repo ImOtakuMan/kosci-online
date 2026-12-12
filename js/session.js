@@ -202,10 +202,22 @@ export class Session extends EventTarget {
   setTable(id) { return this.fb.db.set(this.ref("meta/table"), id); }
   setName(name) { return this.fb.db.set(this.ref("meta/name"), String(name).slice(0, 48)); }
 
-  // GM prosi gracza o test: data = { key, label, diff, mod, hidden }.
+  // GM prosi gracza o test: data = { key, label, diff, dm, mod, mode, grp, opp, side }.
   requestTest(to, data) {
-    const m = this.members[to] || {};
-    return this.fb.db.set(this.fb.db.push(this.ref("requests")), { ...data, to, toName: m.char || m.player || "", by: this.uid, ts: this.fb.TS() });
+    return this.requestMany([[to, data]]);
+  }
+
+  // Kilka próśb naraz (test grupowy, przeciwstawny): items = [[uid, data], ...].
+  requestMany(items) {
+    const upd = {};
+    for (const [to, data] of items) {
+      const m = this.members[to] || {};
+      const id = this.fb.db.push(this.ref("requests")).key;
+      const doc = { ...data, to, toName: m.char || m.player || "", by: this.uid, ts: this.fb.TS() };
+      for (const k of Object.keys(doc)) if (doc[k] === undefined || doc[k] === null || doc[k] === "") delete doc[k];
+      upd[this.path + "/requests/" + id] = doc;
+    }
+    return this.fb.db.update(this.fb.ref(""), upd);
   }
 
   // Gracz wykonał zleconą próbę (albo GM ją odwołał).

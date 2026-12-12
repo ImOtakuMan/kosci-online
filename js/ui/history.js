@@ -31,6 +31,12 @@ export function critClass(roll) {
   return kept20[0].v === 20 ? "crit" : kept20[0].v === 1 ? "fumble" : "";
 }
 
+// Szczęście albo Pech dla rzutu jedną k100 (test albo zwykły rzut).
+export function luckOfRoll(roll) {
+  if (roll.dice.length !== 1 || roll.dice[0].s !== 100 || !Number.isFinite(roll.dice[0].v)) return "";
+  return W.luckOf(roll.dice[0].v);
+}
+
 export function testName(roll) {
   if (!roll.test && !roll.skill) return "";
   if (roll.test && roll.test.secret) return "Ukryty test";
@@ -62,7 +68,8 @@ export function detailRows(roll) {
   if (t && !t.secret) {
     rows.push(["Test", t.label || "Test k100"]);
     if (t.base) rows.push(["Wartość", String(t.base)]);
-    if (t.diff) { const d = W.difficulty(t.diff); rows.push(["Trudność", d[1] + " (" + signed(d[2]) + ")"]); }
+    const d = W.difficultyOf(t);
+    if (d) rows.push(["Trudność", d[1] + " (" + signed(d[2]) + ")"]);
     if (t.mod) rows.push(["Modyfikator", signed(t.mod)]);
     rows.push(["Rzut przeciw", String(t.target || roll.skill)]);
   } else if (t && t.secret) {
@@ -73,6 +80,7 @@ export function detailRows(roll) {
     rows.push(["Rzut", roll.expr]);
     if (roll.mod) rows.push(["Modyfikator", signed(roll.mod)]);
   }
+  if (roll.rr) rows.push(["Przerzut", roll.fortune ? "za Punkt Szczęścia" : "bez kosztu"]);
   rows.push(["Kości", isKnown ? roll.dice.map((d) => (d.s === 100 ? String(d.v % 100).padStart(2, "0") : d.v) + (d.x ? " (odrzucona)" : "")).join(", ") : "?"]);
   const r = testResult(roll);
   if (r) {
@@ -83,7 +91,9 @@ export function detailRows(roll) {
   } else if (!isKnown) {
     rows.push(["Wynik", "zna tylko Mistrz Gry"]);
   }
-  rows.push(["Tryb", { public: "publiczny", hidden: "ukryty przed graczami", private: "prywatny GM" }[roll.mode]]);
+  const lk = luckOfRoll(roll);
+  if (lk) rows.push(["Specjalny wynik", W.LUCK_TEXT[lk]]);
+  rows.push(["Tryb", { public: "publiczny", hidden: "ukryty (wynik zna tylko GM)", private: "prywatny (rzucający i GM)" }[roll.mode]]);
   rows.push(["Czas", new Date(roll.ts).toLocaleString("pl-PL")]);
   return rows;
 }
@@ -112,7 +122,10 @@ export function renderHistory(ol, rolls, { onReplay, newId }) {
     const accent = skinById(roll.skin).accent;
     const tags = [];
     if (roll.mode === "hidden") tags.push(h("span", { class: "tag hidden", text: "ukryty" }));
-    if (roll.mode === "private") tags.push(h("span", { class: "tag private", text: "prywatny GM" }));
+    if (roll.mode === "private") tags.push(h("span", { class: "tag private", text: "prywatny" }));
+    if (roll.rr) tags.push(h("span", { class: "tag reroll", text: roll.fortune ? "przerzut (PSz)" : "przerzut" }));
+    const lk = luckOfRoll(roll);
+    if (lk) tags.push(h("span", { class: "tag " + lk, text: W.LUCK_TEXT[lk].replace("!", "") }));
     const cls = critClass(roll);
     const t = testResult(roll);
 

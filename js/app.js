@@ -3,24 +3,29 @@
 
 import { initFirebase } from "./firebase.js";
 import { Account, authError } from "./account.js";
-import { Library, SheetStore, newCharacter } from "./characters.js";
+import { Library, SheetStore, SheetMirror, newCharacter } from "./characters.js";
 import { Session, normalizeCode, randomCode, GM_CLAIM_MS } from "./session.js";
 import { RollService } from "./rolls.js";
 import { Table } from "./table.js";
-import { TABLES, tableById, paintTable } from "./tables.js";
+import { TABLES, tableById, paintTable, textureReady, loadTexture } from "./tables.js";
 import { system } from "./systems/index.js";
-import { isSoundOn, setSound, ensureAudio } from "./sound.js";
+import { ensureAudio, getSettings, setSettings, luckySound, unluckySound, messageSound } from "./sound.js";
 import { portraitURL } from "./portraits.js";
 import { h, $, toast, confirmBox, popMenu } from "./ui/dom.js";
 import { askCharacter, charTile } from "./ui/character.js";
 import { playerCard, sortedMembers, setPlayerActions } from "./ui/players.js";
 import { createTray } from "./ui/tray.js";
-import { renderHistory, known, resultText, rollTitle, critClass, testResult, testName } from "./ui/history.js";
+import { renderHistory, known, resultText, rollTitle, critClass, testResult, testName, luckOfRoll } from "./ui/history.js";
 import { openSkinPanel } from "./ui/skin-panel.js";
 import { openWindow, getWindow, closeAllWindows } from "./ui/window.js";
 import { createSheet } from "./ui/sheet.js";
-import { openTestDialog } from "./ui/test-dialog.js";
-import { difficulty } from "./systems/wfrp4.js";
+import { openTestDialog, MODES, signed } from "./ui/test-dialog.js";
+import * as W from "./systems/wfrp4.js";
+import { Messages, nameOf } from "./messages.js";
+import { createComms } from "./ui/comms.js";
+import { resultCard } from "./ui/result-card.js";
+import { playLuck } from "./ui/effects.js";
+import { openGroupTest, openOpposedTest, openGmNotes, summaryWindow } from "./ui/gm-tools.js";
 
 let fb = null;
 let account = null;
@@ -215,7 +220,7 @@ async function showSetup(create, meta) {
   $("setupTitle").textContent = create ? "Nowa kampania: " + create.name : "Dołączasz do: " + ((meta && meta.name) || session.code.toUpperCase());
   $("setupInfo").textContent = create
     ? "Zakładasz kampanię, więc zostaniesz Mistrzem Gry. Możesz prowadzić bez postaci albo zagrać jedną z nich."
-    : "Wybierz postać z biblioteki albo stwórz nową. Do kampanii trafi jej kopia, która będzie się rozwijać tylko tutaj.";
+    : "Wybierz postać z biblioteki albo stwórz nową. Zmiany na karcie w kampanii zapiszą się też w bibliotece i na odwrót.";
   $("setupNoChar").hidden = !create;
   const list = await library.list().catch(() => []);
   $("setupChars").replaceChildren(...(list.length
@@ -252,9 +257,73 @@ function afterJoin() {
   account.rememberCampaign(session.code, { name: (session.meta && session.meta.name) || "", gm: session.isGM });
   rolls = new RollService(fb, session);
   wireSession();
+  startComms();
+  trackSystem();
   rolls.start();
   fillCampaign();
+  syncMirror();
   route();
+}
+
+// Karta w kampanii ↔ ta sama postać w bibliotece (w obie strony, u właściciela postaci).
+// Zgoda dla Mistrza Gry: characters/{ja}/{postać}/gms/{uid GM} = kod kampanii.
+// Reguły bazy wpuszczają GM do tej jednej postaci tylko, gdy nadal prowadzi tę kampanię,
+// a ja nadal gram w niej tą postacią.
+let grantKey = "";
+function syncGmGrant() {
+  const me = session && session.me;
+  const gm = session && session.meta && session.meta.gm;
+  const charId = me && !me.noChar ? me.charId || "" : "";
+  const key = charId && gm && gm !== session.uid ? session.code + "/" + charId + "/" + gm : "";
+  if (!key || key === grantKey) return;
+  grantKey = key;
+  fb.db.set(fb.ref(library.path(charId) + "/gms/" + gm), session.code).catch((e) => console.warn("Zgoda dla GM:", e));
+}
+
+// U Mistrza Gry: karty graczy w kampanii ↔ ich postacie w bibliotekach (gdy gracz dał zgodę).
+const gmMirrors = new Map(); // uid → { key, mirror }
+function syncGmMirrors() {
+  const want = new Map();
+  if (session && session.isGM) {
+    for (const [uid, m] of Object.entries(session.members || {})) {
+      if (uid === session.uid || !m || m.noChar || !m.charId) continue;
+      want.set(uid, session.code + "/" + uid + "/" + m.charId);
+    }
+  }
+  for (const [uid, v] of gmMirrors) {
+    if (want.get(uid) !== v.key) { v.mirror.close(); gmMirrors.delete(uid); }
+  }
+  for (const [uid, key] of want) {
+    if (gmMirrors.has(uid)) continue;
+    const charId = session.members[uid].charId;
+    const mirror = new SheetMirror(fb, "characters/" + uid + "/" + charId, session.sheetPath(uid)).start();
+    gmMirrors.set(uid, { key, mirror });
+  }
+}
+
+let mirror = null;
+let mirrorKey = "";
+let mirrorPaused = false;
+function syncMirror() {
+  if (mirrorPaused) return;
+  syncGmGrant();
+  syncGmMirrors();
+  const charId = session && session.me && !session.me.noChar ? session.me.charId || "" : "";
+  const key = session && charId ? session.code + "/" + charId : "";
+  if (key === mirrorKey) return;
+  if (mirror) mirror.close();
+  mirror = null;
+  mirrorKey = key;
+  if (!key) return;
+  mirror = new SheetMirror(fb, library.path(charId), session.sheetPath(session.uid), {
+    // zgoda zapisana przy postaci: Mistrz Gry tej kampanii może ją poprawiać także w bibliotece
+    onFromLibrary: (c) => {
+      const me = session && session.me;
+      if (me && (me.char !== c.name || me.race !== c.race || me.portrait !== c.portrait)) {
+        session.updateMe({ char: c.name || "", race: c.race, portrait: c.portrait }).catch(() => {});
+      }
+    },
+  }).start();
 }
 
 function route() {
@@ -265,7 +334,19 @@ function route() {
 
 function closeSession() {
   if (rolls) rolls.close();
+  if (messages) messages.close();
+  if (mirror) mirror.close();
+  mirror = null;
+  mirrorKey = "";
+  grantKey = "";
+  for (const v of gmMirrors.values()) v.mirror.close();
+  gmMirrors.clear();
   if (session) session.close();
+  messages = null;
+  comms = null;
+  lastMembers = null;
+  lastGM = null;
+  groupDefs.clear();
   closeAllWindows();
   rolls = null;
   session = null;
@@ -282,10 +363,13 @@ function wireSession() {
     if (s !== session) return;
     const name = s.meta && s.meta.name;
     if (name !== lastName) { lastName = name; fillCampaign(); account.rememberCampaign(s.code, { name: name || "", gm: s.isGM }); }
+    trackSystem();
+    syncMirror();
     refresh();
   });
   s.addEventListener("statechange", (e) => {
     if (s !== session) return;
+    if (comms) comms.system(e.detail === "session" ? "Sesja rozpoczęta." : "Sesja zakończona.", "session");
     toast(e.detail === "session" ? "Mistrz Gry rozpoczął sesję!" : "Mistrz Gry zakończył sesję. Postacie zapisane, wracamy do lobby.");
     route();
   });
@@ -297,7 +381,7 @@ function wireSession() {
     if (trayApi) trayApi.refresh();
     refresh();
   });
-  s.addEventListener("requests", () => { if (s === session) renderRequests(); });
+  s.addEventListener("requests", () => { if (s === session) { renderRequests(); refreshGroupSummaries(); } });
   s.addEventListener("kicked", () => {
     if (s !== session) return;
     account.forgetCampaign(s.code);
@@ -404,9 +488,19 @@ async function changeCampaignCharacter() {
   const dlg = h("dialog", { class: "parchment-dialog char-dialog" });
   const pick = async (c) => {
     dlg.close();
-    if (!session.me.noChar && !(await confirmBox("Zastąpić obecną postać w tej kampanii? Jej postępy w kampanii przepadną (biblioteka się nie zmieni).", "Zastąp"))) return;
-    await session.updateMe({ char: c.name, race: c.race, portrait: c.portrait, charId: c.id, noChar: null });
-    await fb.db.set(fb.ref(session.sheetPath(session.uid)), campaignCopy(c));
+    if (!session.me.noChar && !(await confirmBox("Zastąpić obecną postać w tej kampanii? Obecna postać zostanie w bibliotece ze wszystkimi zmianami.", "Zastąp"))) return;
+    // na czas zamiany synchronizacja stoi, żeby stara karta nie nadpisała nowej postaci w bibliotece
+    mirrorPaused = true;
+    if (mirror) mirror.close();
+    mirror = null;
+    mirrorKey = "";
+    try {
+      await fb.db.set(fb.ref(session.sheetPath(session.uid)), campaignCopy(c));
+      await session.updateMe({ char: c.name, race: c.race, portrait: c.portrait, charId: c.id, noChar: null });
+    } finally {
+      mirrorPaused = false;
+      syncMirror();
+    }
     toast("Postać zmieniona.");
   };
   dlg.append(h("h2", { text: "Wybierz postać" }),
@@ -440,6 +534,7 @@ async function leaveCampaign() {
 function tablePreview(t) {
   const c = h("canvas", { width: "200", height: "110", class: "table-mini" });
   paintTable(c.getContext("2d"), 200, 110, t, 0.5);
+  if (!textureReady(t)) loadTexture(t, () => paintTable(c.getContext("2d"), 200, 110, t, 0.5));
   return c;
 }
 
@@ -532,7 +627,7 @@ function onSheetTest(uid, t) {
     const m = session.members[uid] || {};
     openTestDialog({
       test: t, who: m.char || m.player, kind: "request", isGM: true,
-      onSubmit: ({ diff, mod, hidden }) => session.requestTest(uid, { key: t.key, label: t.label, diff, mod, hidden })
+      onSubmit: ({ diff, dm, mod, mode }) => session.requestTest(uid, { key: t.key, label: t.label, diff, dm, mod, mode })
         .then(() => toast("Zlecono test: " + t.label + " (" + (m.char || m.player) + ")"))
         .catch((e) => toast(e.message, "err")),
     });
@@ -545,46 +640,228 @@ function onSheetTest(uid, t) {
   });
 }
 
-async function doTest(t, { diff, mod, target, hidden }, reqId = "") {
+// t: {label, key, value}; o: {diff, dm, mod, target, mode}; req: prośba GM (id, grp, opp); extra: {rr, fortune}.
+async function doTest(t, o, req = null, extra = {}) {
   ensureAudio();
-  const mode = hidden ? (session.isGM ? "private" : "hidden") : "public";
+  const test = { label: t.label, key: t.key, base: t.value, diff: o.diff, dm: o.dm, mod: o.mod, target: o.target };
+  if (req) {
+    if (req.id) test.req = req.id;
+    if (req.grp) test.grp = req.grp;
+    if (req.opp) test.opp = req.opp;
+  }
   try {
-    const id = await rolls.send("1k100", mode, { test: { label: t.label, key: t.key, base: t.value, diff, mod, target, req: reqId } });
-    if (reqId) await session.closeRequest(reqId, id);
+    const id = await rolls.send("1k100", o.mode, { test, ...extra });
+    if (req && req.id && !extra.rr) await session.closeRequest(req.id, id);
+    return id;
   } catch (e) {
     toast("Nie udało się rzucić: " + e.message, "err");
+    return null;
   }
+}
+
+// ---------- przerzuty ----------
+
+function canReroll(roll) {
+  return !!session && roll.uid === session.uid && known(roll) && roll.test && !roll.test.secret && roll.test.key && roll.test.key !== "npc" && !!roll.skill;
+}
+
+async function rerollTest(roll) {
+  if (!canReroll(roll)) return;
+  const r = testResult(roll);
+  let fortune = 0;
+  try {
+    const snap = await fb.db.get(fb.ref(session.sheetPath(session.uid) + "/data/fate/fortune"));
+    fortune = Math.max(0, Math.floor(Number(snap.val()) || 0));
+  } catch { fortune = 0; }
+  const t = roll.test;
+  const dlg = h("dialog", { class: "parchment-dialog" });
+  const go = async (useFortune) => {
+    dlg.close();
+    if (useFortune) {
+      await new SheetStore(fb, session.sheetPath(session.uid)).field("fate.fortune", fortune - 1).catch(() => {});
+    }
+    const o = { diff: t.diff, dm: t.dm, mod: t.mod, target: t.target || roll.skill, mode: roll.mode };
+    const req = { grp: t.grp, opp: t.opp };
+    await doTest({ label: t.label, key: t.key, value: t.base }, o, req, { rr: roll.id, fortune: useFortune });
+  };
+  dlg.append(
+    h("h2", { text: "Przerzut" }),
+    h("p", {}, h("b", { text: t.label }), " — poprzednio " + String(r.roll).padStart(2, "0") + " przeciw " + roll.skill + ": " + W.OUTCOME_TEXT[r.outcome].toLowerCase() + " " + W.slText(r) + " PS."),
+    h("p", { class: "muted", text: "Poprzedni wynik zostaje w kronice. Zasady 4 ed.: Punkt Szczęścia pozwala przerzucić nieudany test." }),
+    h("div", { class: "row end wrap" },
+      h("button", { type: "button", class: "btn", onclick: () => dlg.close() }, "Anuluj"),
+      h("button", { type: "button", class: "btn", onclick: () => go(false) }, "Bez kosztu (za zgodą GM)"),
+      h("button", { type: "button", class: "btn primary", disabled: fortune > 0 ? null : true, onclick: () => go(true) },
+        "Za Punkt Szczęścia (masz " + fortune + ")")));
+  dlg.addEventListener("close", () => dlg.remove());
+  document.body.append(dlg);
+  dlg.showModal();
 }
 
 // ---------- prośby GM o testy ----------
 
+function requestMode(r) {
+  return ["public", "private", "hidden"].includes(r.mode) ? r.mode : r.hidden ? "hidden" : "public";
+}
+
+function requestDesc(r) {
+  const d = W.difficultyOf(r);
+  const mode = requestMode(r);
+  return r.label + (d ? " · " + d[1] + " " + signed(d[2]) : "") + (r.mod ? " " + signed(r.mod) : "") +
+    (mode !== "public" ? " · " + MODES[mode][0].toLowerCase() : "") + (r.grp ? " · test grupowy" : "") + (r.opp ? " · test przeciwstawny" : "");
+}
+
+const seenRequests = new Set();
 function renderRequests() {
   const box = $("requests");
   if (!session) return;
   const open = Object.entries(session.requests || {}).filter(([, r]) => r && !r.done);
   const mine = open.filter(([, r]) => r.to === session.uid);
   const gmOpen = session.isGM ? open.filter(([, r]) => r.by === session.uid && r.to !== session.uid) : [];
-  const desc = (r) => r.label + " · " + difficulty(r.diff)[1] + (r.mod ? " " + (r.mod > 0 ? "+" : "−") + Math.abs(r.mod) : "") + (r.hidden ? " · ukryty" : "");
+  for (const [id, r] of mine) {
+    if (seenRequests.has(id)) continue;
+    seenRequests.add(id);
+    if (fb.serverNow() - (r.ts || 0) < 60000) { messageSound(); comms && comms.system("Mistrz Gry prosi Cię o test: " + requestDesc(r), "request"); }
+  }
   box.replaceChildren(
     ...mine.map(([id, r]) => h("div", { class: "request mine" },
-      h("span", {}, "Mistrz Gry prosi o test: ", h("b", { text: desc(r) })),
-      h("button", { type: "button", class: "btn small primary", onclick: () => performRequest(id, r) }, "Rzuć"))),
+      h("span", {}, "Mistrz Gry prosi o test: ", h("b", { text: requestDesc(r) })),
+      h("button", { type: "button", class: "btn small primary", onclick: (e) => { e.currentTarget.disabled = true; performRequest(id, r); } }, "Rzuć k100"))),
     ...gmOpen.map(([id, r]) => h("div", { class: "request" },
-      h("span", {}, "Czekam na test: ", h("b", { text: r.toName || "gracz" }), " — " + desc(r)),
+      h("span", {}, "Czekam na test: ", h("b", { text: r.toName || "gracz" }), " — " + requestDesc(r)),
       h("button", { type: "button", class: "btn small ghost", onclick: () => session.closeRequest(id, "") }, "Odwołaj"))));
   box.hidden = !box.children.length;
 }
 
+// Jedno kliknięcie: wartość z karty gracza, trudność, modyfikator i tryb narzucone przez GM.
 async function performRequest(id, r) {
+  if (view !== "session") { toast("Testy wykonuje się przy stole."); return; }
   const snap = await fb.db.get(fb.ref(session.sheetPath(session.uid)));
   const rec = snap.val();
   const sys = system(rec && rec.system);
   const t = rec && sys.testable(sys.normalize(rec.data), r.key);
-  if (!t) { toast("Na Twojej karcie nie ma tej cechy ani umiejętności.", "err"); return; }
-  openTestDialog({
-    test: t, kind: "roll", isGM: session.isGM,
-    fixed: { diff: r.diff, mod: r.mod || 0, hidden: !!r.hidden },
-    onSubmit: (o) => doTest(t, o, id),
+  if (!t) { toast("Na Twojej karcie nie ma tej cechy ani umiejętności.", "err"); renderRequests(); return; }
+  const dm = Number.isFinite(r.dm) ? r.dm : W.difficultyOf(r) ? W.difficultyOf(r)[2] : 0;
+  const mod = r.mod || 0;
+  await doTest(t, { diff: r.diff, dm, mod, target: Math.max(0, t.value + dm + mod), mode: requestMode(r) }, { id, grp: r.grp, opp: r.opp });
+}
+
+// ---------- testy grupowe i przeciwstawne (zestawienia) ----------
+
+// Ostatni rzut (z przerzutami) każdej strony w teście grupowym albo przeciwstawnym.
+function rollsBy(field, id) {
+  const out = new Map();
+  for (const r of historyRolls) {
+    if (!r.test || r.test[field] !== id) continue;
+    const side = r.test.key === "npc" ? "npc" : r.uid;
+    const prev = out.get(side);
+    if (!prev || r.ts >= prev.ts) out.set(side, r);
+  }
+  return out;
+}
+
+function sideName(roll) {
+  if (roll.test && roll.test.key === "npc") return roll.test.label;
+  return roll.char || roll.name;
+}
+
+function outcomeCell(roll) {
+  if (!roll) return h("span", { class: "muted", text: "czeka…" });
+  const r = testResult(roll);
+  if (!r) return h("span", { class: "muted", text: "ukryty" });
+  return h("span", { class: "sum-res " + r.outcome },
+    String(r.roll).padStart(2, "0") + " / " + roll.skill + " · " + W.slText(r) + " PS · " + W.OUTCOME_TEXT[r.outcome] + (r.luck ? " · " + W.LUCK_TEXT[r.luck] : ""));
+}
+
+const groupDefs = new Map(); // grp → {label, uids}
+const opposedDone = new Set();
+const groupDone = new Set();
+
+function refreshGroupSummaries() {
+  if (!session) return;
+  // grupy znane z próśb (także po odświeżeniu strony)
+  for (const r of Object.values(session.requests || {})) {
+    if (!r || !r.grp) continue;
+    const g = groupDefs.get(r.grp) || { label: r.label, uids: new Set() };
+    g.uids.add(r.to);
+    groupDefs.set(r.grp, g);
+  }
+  for (const [grp, g] of groupDefs) {
+    const res = rollsBy("grp", grp);
+    const knownAll = [...g.uids].every((u) => res.get(u) && testResult(res.get(u)));
+    if (getWindow("grp-" + grp)) {
+      summaryWindow("grp-" + grp, "Test grupowy: " + g.label, (body) => {
+        const ok = [...res.values()].filter((x) => testResult(x) && testResult(x).success).length;
+        body.append(
+          h("p", { class: "muted", text: "Sukcesy: " + ok + " z " + g.uids.size }),
+          h("table", { class: "summary-table" }, h("tbody", {}, ...[...g.uids].map((u) => {
+            const m = session.members[u] || {};
+            return h("tr", {}, h("th", { text: m.char || m.player || "?" }), h("td", {}, outcomeCell(res.get(u))));
+          }))));
+      });
+    }
+    if (knownAll && !groupDone.has(grp) && comms) {
+      groupDone.add(grp);
+      const ok = [...res.values()].filter((x) => testResult(x).success).length;
+      comms.system("Test grupowy „" + g.label + "”: " + ok + " z " + g.uids.size + " sukcesów.", "group");
+    }
+  }
+  // testy przeciwstawne: gdy obie strony mają znany wynik
+  const opps = new Set(historyRolls.filter((r) => r.test && r.test.opp).map((r) => r.test.opp));
+  for (const opp of opps) {
+    const res = [...rollsBy("opp", opp).values()].sort((a, b) => a.ts - b.ts);
+    if (res.length < 2) continue;
+    const [a, b] = res;
+    const ra = testResult(a), rb = testResult(b);
+    if (!ra || !rb) continue;
+    const win = W.opposed(ra, rb);
+    const text = sideName(a) + " " + W.slText(ra) + " PS przeciw " + sideName(b) + " " + W.slText(rb) + " PS — " +
+      (win === "tie" ? "remis" : "wygrywa " + sideName(win === "a" ? a : b) + " (" + Math.abs(ra.sl - rb.sl) + " PS przewagi)");
+    if (getWindow("opp-" + opp)) {
+      summaryWindow("opp-" + opp, "Test przeciwstawny", (body) => body.append(
+        h("table", { class: "summary-table" }, h("tbody", {},
+          h("tr", {}, h("th", { text: sideName(a) }), h("td", {}, outcomeCell(a))),
+          h("tr", {}, h("th", { text: sideName(b) }), h("td", {}, outcomeCell(b))))),
+        h("p", { class: "opp-verdict", text: text })));
+    }
+    const key = opp + ":" + a.id + ":" + b.id;
+    if (!opposedDone.has(key) && comms) {
+      opposedDone.add(key);
+      comms.system("Test przeciwstawny: " + text, "opposed");
+      if (fb.serverNow() - Math.max(a.ts, b.ts) < 20000) toast(text);
+    }
+  }
+}
+
+function startGroupTest() {
+  openGroupTest(session, ({ uids, key, label, diff, dm, mod, mode }) => {
+    const grp = "g" + Date.now().toString(36);
+    groupDefs.set(grp, { label, uids: new Set(uids) });
+    session.requestMany(uids.map((u) => [u, { key, label, diff, dm, mod, mode, grp }]))
+      .then(() => {
+        summaryWindow("grp-" + grp, "Test grupowy: " + label, (b) => b.append(h("p", { class: "muted", text: "Czekam na rzuty…" })));
+        refreshGroupSummaries();
+        comms.system("Wysłano test grupowy „" + label + "” do " + uids.length + " graczy.", "group");
+      })
+      .catch((e) => toast(e.message, "err"));
+  });
+}
+
+function startOpposedTest() {
+  openOpposedTest(session, async ({ a, b, mode }) => {
+    const opp = "o" + Date.now().toString(36);
+    const items = [];
+    for (const s of [a, b]) if (s.uid) items.push([s.uid, { key: s.key, label: s.label, diff: s.diff, dm: s.dm, mod: s.mod, mode, opp }]);
+    try {
+      if (items.length) await session.requestMany(items);
+      if (!b.uid) {
+        // postać niezależna: rzuca od razu GM (tryb publiczny albo prywatny GM)
+        const target = Math.max(0, b.npc.value + b.dm + b.mod);
+        await doTest({ label: b.npc.name, key: "npc", value: b.npc.value }, { diff: b.diff, dm: b.dm, mod: b.mod, target, mode: mode === "public" ? "public" : "private" }, { opp });
+      }
+      summaryWindow("opp-" + opp, "Test przeciwstawny", (body) => body.append(h("p", { class: "muted", text: "Czekam na rzuty obu stron…" })));
+      comms.system("Rozpoczęto test przeciwstawny.", "opposed");
+    } catch (e) { toast(e.message, "err"); }
   });
 }
 
@@ -592,9 +869,12 @@ async function performRequest(id, r) {
 
 let table = null;
 let trayApi = null;
+let comms = null;
+let messages = null;
 let sessionBuilt = false;
 let rollingUid = null;
 let rollingTimer = 0;
+let animatedId = null;
 const historyRolls = [];
 const seen = new Set();
 
@@ -602,10 +882,16 @@ function showSession() {
   show("session");
   if (!table) {
     table = new Table($("table"), {
-      onStart: (roll) => { rollingUid = roll.uid; clearTimeout(rollingTimer); renderSeats(); $("banner").hidden = true; },
+      onStart: (roll) => {
+        rollingUid = roll.uid;
+        animatedId = roll.id;
+        clearTimeout(rollingTimer);
+        renderSeats();
+        $("banner").hidden = true;
+        $("resultSlot").replaceChildren();
+      },
       onSettle: (roll) => {
-        showBanner(roll);
-        highlightFor(roll);
+        afterSettle(roll, roll.id === animatedId);
         rollingTimer = setTimeout(() => { rollingUid = null; renderSeats(); }, 1200);
       },
       tag: (roll) => (testName(roll) ? testName(roll) + ": " : rollTitle(roll) + ": ") + resultText(roll),
@@ -629,11 +915,31 @@ function showSession() {
   table.resize();
 }
 
+// Po zatrzymaniu kości: panel wyniku (testy) albo pasek (zwykłe rzuty), podświetlenie karty,
+// efekty Szczęścia i Pecha (tylko gdy wynik jest znany temu graczowi i rzut właśnie się potoczył).
+function afterSettle(roll, animated) {
+  const isTest = !!roll.skill || (roll.test && roll.test.secret);
+  if (isTest) {
+    $("banner").hidden = true;
+    $("resultSlot").replaceChildren(resultCard(roll, { onReroll: canReroll(roll) ? rerollTest : null }));
+  } else {
+    $("resultSlot").replaceChildren();
+    showBanner(roll);
+  }
+  highlightFor(roll);
+  const lk = luckOfRoll(roll);
+  if (lk && animated) {
+    playLuck(lk, document.querySelector("#session .table-stage"), $("table"), table.diceCenter());
+    if (comms) comms.system(rollTitle(roll) + ": " + W.LUCK_TEXT[lk] + " (" + String(roll.dice[0].v).padStart(2, "0") + ")", lk);
+  }
+}
+
 function renderSeats() {
   if (view !== "session") return;
   $("seats").replaceChildren(...sortedMembers(session).map(([uid, m]) => playerCard(session, uid, m, "table", rollingUid)));
   $("endBtn").hidden = !session.isGM;
   $("tableBtn").hidden = !session.isGM;
+  $("gmToolsBtn").hidden = !session.isGM;
   $("sheetBtn").hidden = !!(session.me && session.me.noChar) && !session.isGM;
   const notice = $("gmNoticeTable");
   notice.hidden = !gmNotice(notice);
@@ -643,7 +949,7 @@ function renderSeats() {
 function showBanner(roll) {
   const b = $("banner");
   b.replaceChildren();
-  b.className = "banner " + critClass(roll) + " " + roll.mode;
+  b.className = "banner " + critClass(roll) + " " + roll.mode + " " + luckOfRoll(roll);
   const isKnown = known(roll);
   b.append(
     h("span", { class: "who", text: rollTitle(roll) }),
@@ -658,14 +964,14 @@ function showBanner(roll) {
   b.style.animation = "";
 }
 
+// Test: testowana cecha świeci kolorem wyniku (Szczęście i Pech dostają dodatkowy efekt).
 // Zwykły k100 bez testu: każda wartość na karcie rzucającego świeci tak, jakby to był test przeciw niej.
-// Zwykły k100 bez testu: pokaż na własnej karcie, przy których cechach byłby sukcesem.
 function highlightFor(roll) {
   if (!known(roll)) return;
   const v = sheetViews.get(roll.uid);
   if (!v || !v.sheet) return;
   const t = testResult(roll);
-  if (t && roll.test && roll.test.key) v.sheet.highlight(roll.test.key, t.outcome);
+  if (t && roll.test && roll.test.key) v.sheet.highlight(roll.test.key, t.outcome, 7000, t.luck);
   else if (!roll.skill && roll.dice.length === 1 && roll.dice[0].s === 100) v.sheet.hint(roll.dice[0].v);
 }
 
@@ -678,9 +984,10 @@ function onRoll(roll, fresh) {
   seen.add(roll.id);
   historyRolls.push(roll);
   historyRolls.sort((a, b) => a.ts - b.ts);
-  while (historyRolls.length > 120) historyRolls.shift();
+  while (historyRolls.length > 160) historyRolls.shift();
   newestId = fresh ? roll.id : null;
   renderHistoryNow();
+  refreshGroupSummaries();
   if (!table) return;
   if (fresh) {
     pendingStale = null;
@@ -697,10 +1004,10 @@ function onRoll(roll, fresh) {
 
 function onReveal(roll) {
   renderHistoryNow();
+  refreshGroupSummaries();
   if (table) table.reveal(roll);
   if (table && table.current && table.current.roll.id === roll.id && !table.current.animating) {
-    showBanner(roll);
-    highlightFor(roll);
+    afterSettle(roll, roll.id === animatedId && fb.serverNow() - roll.ts < 15000);
   }
 }
 
@@ -709,6 +1016,80 @@ function renderHistoryNow() {
     newId: newestId,
     onReplay: (roll) => { ensureAudio(); if (table) table.play(roll, true); },
   });
+}
+
+// ---------- czat i wiadomości ----------
+
+function startComms() {
+  messages = new Messages(fb, session);
+  comms = createComms($("comms"), {
+    session, messages, historyEl: $("history"),
+    onUnreadChange: () => { if (view === "session") renderSeats(); },
+  });
+  messages.addEventListener("private", (e) => {
+    const { msg, fresh } = e.detail;
+    if (!fresh) return;
+    messageSound();
+    toast("Nowa prywatna wiadomość od: " + msg.fromName);
+  });
+  messages.addEventListener("chat", (e) => {
+    const m = messages.chat.find((x) => x.id === e.detail.id);
+    if (e.detail.fresh && m && m.uid !== session.uid && comms.tab !== "chat") toast((m.char || m.name) + ": " + m.text.slice(0, 80));
+  });
+  messages.start();
+}
+
+function canMessage(uid) {
+  if (!session || uid === session.uid || !session.members[uid]) return false;
+  return session.isGM || uid === session.meta?.gm;
+}
+
+// Komunikaty systemowe ze zmian w drużynie (dołączenia, wyjścia, GM, sesja).
+let lastMembers = null;
+let lastGM = null;
+function trackSystem() {
+  if (!session || !comms) return;
+  const now = Object.keys(session.members);
+  if (lastMembers) {
+    for (const u of now) if (!lastMembers.has(u)) comms.system("Dołącza: " + nameOf(session.members[u]) + ".", "join");
+    for (const [u, name] of lastMembers) if (!session.members[u]) comms.system("Opuszcza kampanię: " + (name || "gracz") + ".", "leave");
+  }
+  lastMembers = new Map(now.map((u) => [u, nameOf(session.members[u])]));
+  const gm = session.meta?.gm;
+  if (lastGM && gm && gm !== lastGM) comms.system("Mistrzem Gry jest teraz " + nameOf(session.members[gm]) + ".", "gm");
+  lastGM = gm;
+}
+
+// ---------- ustawienia dźwięku i efektów ----------
+
+function openSettings() {
+  const s = getSettings();
+  const sound = h("input", { type: "checkbox" }); sound.checked = s.sound;
+  const vol = h("input", { type: "range", min: "0", max: "100", value: String(Math.round(s.volume * 100)) });
+  const inten = h("input", { type: "range", min: "0", max: "100", value: String(Math.round(s.intensity * 100)) });
+  const shake = h("input", { type: "checkbox" }); shake.checked = s.shake;
+  const volOut = h("output", { text: vol.value + "%" });
+  const intOut = h("output", { text: inten.value + "%" });
+  const apply = () => {
+    setSettings({ sound: sound.checked, volume: vol.value / 100, intensity: inten.value / 100, shake: shake.checked });
+    volOut.textContent = vol.value + "%";
+    intOut.textContent = inten.value + "%";
+  };
+  [sound, vol, inten, shake].forEach((el) => el.addEventListener("input", apply));
+  const dlg = h("dialog", { class: "parchment-dialog settings-dialog" },
+    h("h2", { text: "Dźwięk i efekty" }),
+    h("label", { class: "check" }, sound, " Dźwięk"),
+    h("label", { class: "range-row" }, h("span", { text: "Głośność" }), vol, volOut),
+    h("label", { class: "range-row" }, h("span", { text: "Siła efektów Szczęścia i Pecha" }), inten, intOut),
+    h("label", { class: "check" }, shake, " Trzęsienie stołu przy Pechu"),
+    h("p", { class: "muted", text: "Ustawienia dotyczą tylko tej przeglądarki. Efekty to sama oprawa: nie zmieniają wyniku ani toczenia kości." }),
+    h("div", { class: "row end" },
+      h("button", { type: "button", class: "btn", onclick: () => { ensureAudio(); luckySound(); } }, "Posłuchaj: Szczęście"),
+      h("button", { type: "button", class: "btn", onclick: () => { ensureAudio(); unluckySound(); } }, "Posłuchaj: Pech"),
+      h("button", { type: "button", class: "btn primary", onclick: () => dlg.close() }, "Gotowe")));
+  dlg.addEventListener("close", () => dlg.remove());
+  document.body.append(dlg);
+  dlg.showModal();
 }
 
 // ---------- przyciski w nagłówkach ----------
@@ -740,6 +1121,16 @@ $("sheetBtn").addEventListener("click", (e) => {
   popMenu(e.currentTarget, withChars.map(([uid, m]) => ({ label: (m.char || m.player) + (uid === session.uid ? " (Ty)" : " — " + m.player), onclick: () => openSheetWindow(uid) })));
 });
 
+$("gmToolsBtn").addEventListener("click", (e) => {
+  if (!session || !session.isGM) return;
+  popMenu(e.currentTarget, [
+    { label: "Test grupowy…", onclick: startGroupTest },
+    { label: "Test przeciwstawny…", onclick: startOpposedTest },
+    { label: "Wiadomość do kilku graczy…", onclick: () => comms && comms.compose([]) },
+    { label: "Notatki Mistrza Gry", onclick: () => openGmNotes(fb, session) },
+  ]);
+});
+
 $("tableBtn").addEventListener("click", () => {
   const dlg = h("dialog", { class: "parchment-dialog" });
   dlg.append(h("h2", { text: "Wygląd stołu" }), h("p", { class: "muted", text: "Widzą go wszyscy gracze. Zmieniać może tylko Mistrz Gry." }),
@@ -760,15 +1151,14 @@ function openSkins() {
   });
 }
 $("skinBtn").addEventListener("click", openSkins);
+$("soundBtn").addEventListener("click", openSettings);
 
-function renderSoundBtn() {
-  $("soundBtn").textContent = isSoundOn() ? "🔊" : "🔈";
-  $("soundBtn").title = isSoundOn() ? "Wycisz" : "Włącz dźwięk";
-}
-$("soundBtn").addEventListener("click", () => { setSound(!isSoundOn()); renderSoundBtn(); });
-renderSoundBtn();
-
-setPlayerActions({ openSheet: (uid) => openSheetWindow(uid) });
+setPlayerActions({
+  openSheet: (uid) => openSheetWindow(uid),
+  unread: (uid) => (messages ? messages.unreadFrom(uid) : 0),
+  canMessage,
+  message: (uid) => { if (comms) comms.openPrivate(uid); },
+});
 
 // ---------- start ----------
 
@@ -782,7 +1172,7 @@ setPlayerActions({ openSheet: (uid) => openSheetWindow(uid) });
   }
   account = new Account(fb);
   library = new Library(fb);
-  window.__kosci = { fb, account, sheetViews, highlightFor, get table() { return table; } }; // do testów w konsoli
+  window.__kosci = { fb, account, sheetViews, highlightFor, afterSettle, doTest, performRequest, rerollTest, startGroupTest, startOpposedTest, historyRolls, get rolls() { return rolls; }, get table() { return table; }, get comms() { return comms; }, get messages() { return messages; }, get session() { return session; } }; // do testów w konsoli
   const params = new URL(location.href).searchParams;
   const code = params.get("lobby") || params.get("pokoj");
   if (code && normalizeCode(code).length >= 3) pendingCode = normalizeCode(code);
