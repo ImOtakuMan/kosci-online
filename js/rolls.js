@@ -152,6 +152,8 @@ export class RollService extends EventTarget {
     if (me.portrait && !me.noChar) out.portrait = me.portrait;
     if (parsed.target) out.target = parsed.target;
     if (extra && extra.label) out.label = String(extra.label).slice(0, 60);
+    // rzut w imieniu potwora z bestiariusza (rzuca GM)
+    if (extra && extra.as) { out.char = String(extra.as).slice(0, 40); out.npc = true; delete out.portrait; }
     if (extra && extra.test) {
       out.test = cleanTest(extra.test);
       out.skill = out.test.target || 1;

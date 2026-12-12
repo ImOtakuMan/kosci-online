@@ -5,6 +5,9 @@
 import { h, toast, confirmBox } from "./dom.js";
 import * as W from "../systems/wfrp4.js";
 import { portraitURL } from "../portraits.js";
+import { normalizeMonster } from "../bestiary.js";
+
+const newKey = () => Math.random().toString(36).slice(2, 10);
 
 export class CombatStore extends EventTarget {
   constructor(fb, session) {
@@ -12,22 +15,38 @@ export class CombatStore extends EventTarget {
     this.fb = fb;
     this.session = session;
     this.data = null;
+    this.npcs = {}; // k → { m, hp }: statystyki i Żywotność potworów, czyta tylko GM (lobbies/{kod}/npcs)
     this.unsub = null;
+    this.npcUnsub = null;
   }
   start() {
+    if (this.session.isGM) {
+      this.npcUnsub = this.fb.db.onValue(this.session.ref("npcs"), (s) => {
+        this.npcs = s.val() || {};
+        this.dispatchEvent(new CustomEvent("change", { detail: { prev: this.data, npcOnly: true } }));
+      }, () => {});
+    }
     this.unsub = this.fb.db.onValue(this.session.ref("combat"), (s) => {
       const prev = this.data;
       this.data = s.val();
       this.dispatchEvent(new CustomEvent("change", { detail: { prev } }));
     }, () => {});
   }
-  stop() { if (this.unsub) this.unsub(); this.unsub = null; }
+  stop() {
+    if (this.unsub) this.unsub();
+    if (this.npcUnsub) this.npcUnsub();
+    this.unsub = this.npcUnsub = null;
+  }
+  npc(k) { return k && this.npcs[k] ? this.npcs[k] : null; }
   get active() { return !!(this.data && this.order.length); }
   get order() { return W.list(this.data && this.data.order); }
   get current() { return this.active ? this.order[this.data.turn] || null : null; }
   write(data) { return this.fb.db.set(this.session.ref("combat"), data); }
-  begin(order) { return this.write({ round: 1, turn: 0, order }); }
-  end() { return this.write(null); }
+  async begin(order, npcs = {}) {
+    await this.fb.db.set(this.session.ref("npcs"), Object.keys(npcs).length ? npcs : null);
+    return this.write({ round: 1, turn: 0, order });
+  }
+  end() { return Promise.all([this.write(null), this.fb.db.remove(this.session.ref("npcs")), this.fb.db.remove(this.session.ref("hits"))]); }
   step(dir) {
     if (!this.active) return Promise.resolve();
     let { round = 1, turn = 0 } = this.data;
@@ -36,6 +55,13 @@ export class CombatStore extends EventTarget {
     if (turn >= n) { turn = 0; round++; }
     if (turn < 0) { if (round > 1) { turn = n - 1; round--; } else turn = 0; }
     return this.fb.db.update(this.session.ref("combat"), { round, turn });
+  }
+  // Żywotność potwora (wpis z kolejki rozpoznawany po kluczu k, bo indeksy się przesuwają).
+  setHp(k, v) {
+    const n = this.npc(k);
+    if (!n) return Promise.resolve();
+    const max = normalizeMonster(n.m).wounds;
+    return this.fb.db.set(this.session.ref("npcs/" + k + "/hp"), Math.max(0, Math.min(max, Math.round(v))));
   }
   remove(i) {
     const order = this.order.filter((_, j) => j !== i);
@@ -51,7 +77,8 @@ const d10 = () => 1 + Math.floor(Math.random() * 10);
 const sortOrder = (list) => list.sort((a, b) => b.init - a.init || (b.ag || 0) - (a.ag || 0) || a.name.localeCompare(b.name, "pl"));
 
 // Okno przygotowania walki: gracze z Inicjatywą z karty, BN-y dopisywane ręcznie.
-export async function openCombatSetup(fb, session, store) {
+export async function openCombatSetup(fb, session, store, bestiary) {
+  if (bestiary) await bestiary.ready().catch(() => {});
   const members = Object.entries(session.members).filter(([, m]) => !m.noChar);
   const sheets = await Promise.all(members.map(([uid]) => fb.db.get(session.ref("sheets/" + uid)).then((s) => s.val()).catch(() => null)));
   const rows = members.map(([uid, m], i) => {
@@ -64,6 +91,19 @@ export async function openCombatSetup(fb, session, store) {
   const npcName = h("input", { type: "text", maxlength: "40", placeholder: "np. Ork z toporem" });
   const npcI = h("input", { type: "number", min: "0", max: "120", value: "30" });
   const npcCount = h("input", { type: "number", min: "1", max: "12", value: "1", title: "Ilu takich" });
+  // z bestiariusza: gotowy potwór ze statystykami (Inicjatywa = jego I)
+  const bestAll = bestiary ? bestiary.all() : [];
+  const bestSel = h("select", {}, ...bestAll.map(({ id, preset, m }) => h("option", { value: id }, m.name + (preset ? " (przykład)" : ""))));
+  const bestCount = h("input", { type: "number", min: "1", max: "12", value: "1", title: "Ilu takich" });
+  const addFromBestiary = () => {
+    const m = bestiary.get(bestSel.value);
+    if (!m) return;
+    const n = Math.max(1, Math.min(12, Number(bestCount.value) || 1));
+    const same = npcs.filter((x) => x.m && x.m.name === m.name).length;
+    for (let k = 1; k <= n; k++) npcs.push({ name: n > 1 || same ? m.name + " " + (same + k) : m.name, I: m.ch.I, ag: m.ch.Zw, npc: true, m });
+    bestCount.value = "1";
+    renderList();
+  };
 
   const renderList = () => {
     list.replaceChildren(
@@ -78,7 +118,7 @@ export async function openCombatSetup(fb, session, store) {
       ...npcs.map((r, i) => {
         const iv = h("input", { type: "number", min: "0", max: "120", value: String(r.I) });
         iv.addEventListener("input", () => (r.I = Number(iv.value) || 0));
-        return h("div", { class: "combat-row npc" }, h("span", { class: "npc-token", text: r.name[0] || "?" }), h("span", { class: "name", text: r.name }), h("span", { class: "muted", text: "I" }), iv,
+        return h("div", { class: "combat-row npc" }, h("span", { class: "npc-token", text: r.name[0] || "?" }), h("span", { class: "name", text: r.name + (r.m ? " · Żyw " + r.m.wounds : "") }), h("span", { class: "muted", text: "I" }), iv,
           h("button", { type: "button", class: "btn small ghost", title: "Usuń", onclick: () => { npcs.splice(i, 1); renderList(); } }, "✕"));
       }));
   };
@@ -88,7 +128,10 @@ export async function openCombatSetup(fb, session, store) {
     h("h2", { text: "Walka" }),
     h("p", { class: "muted", text: "Kolejność według Inicjatywy (przy remisie decyduje Zwinność). Inicjatywa graczy jest wzięta z ich kart, można ją poprawić." }),
     list,
-    h("div", { class: "field-label", text: "Dodaj bohaterów niezależnych" }),
+    bestiary ? h("div", { class: "field-label", text: "Dodaj z bestiariusza (ze statystykami i kartą w walce)" }) : null,
+    bestiary ? h("div", { class: "npc-add" }, bestSel, h("span", { class: "muted", text: "×" }), bestCount,
+      h("button", { type: "button", class: "btn small", onclick: addFromBestiary }, "Dodaj")) : null,
+    h("div", { class: "field-label", text: "Albo dopisz BN-a ręcznie (sama Inicjatywa)" }),
     h("div", { class: "npc-add" }, npcName, h("span", { class: "muted", text: "I" }), npcI, h("span", { class: "muted", text: "×" }), npcCount,
       h("button", { type: "button", class: "btn small", onclick: () => {
         const name = npcName.value.trim();
@@ -105,16 +148,18 @@ export async function openCombatSetup(fb, session, store) {
       h("button", { type: "button", class: "btn primary", onclick: () => {
         const all = [...rows.filter((r) => r.on), ...npcs];
         if (!all.length) { toast("Dodaj choć jednego uczestnika."); return; }
+        const npcData = {};
         const order = sortOrder(all.map((r) => {
           const roll = randomInit.checked ? d10() : 0;
           const o = { name: String(r.name).slice(0, 40), init: r.I + roll, ag: r.ag || 0 };
           if (roll) o.roll = roll;
           if (r.uid) { o.uid = r.uid; o.portrait = r.portrait || ""; }
-          if (r.npc) o.npc = true;
+          if (r.npc) { o.npc = true; o.k = newKey(); }
+          if (r.m) { const m = normalizeMonster(r.m); npcData[o.k] = { m, hp: m.wounds }; }
           return o;
         }));
         dlg.close();
-        store.begin(order).catch((e) => toast("Nie udało się zacząć walki: " + e.message, "err"));
+        store.begin(order, npcData).catch((e) => toast("Nie udało się zacząć walki: " + e.message, "err"));
       } }, "Zacznij walkę")));
   dlg.addEventListener("close", () => dlg.remove());
   document.body.append(dlg);
@@ -122,7 +167,7 @@ export async function openCombatSetup(fb, session, store) {
 }
 
 // Pasek kolejki nad stołem.
-export function renderCombatBar(el, session, store) {
+export function renderCombatBar(el, session, store, onNpc) {
   if (!store.active) { el.hidden = true; el.replaceChildren(); return; }
   const { round = 1, turn = 0 } = store.data;
   const gm = session.isGM;
@@ -130,7 +175,9 @@ export function renderCombatBar(el, session, store) {
     const chip = h("div", { class: "combat-chip" + (i === turn ? " current" : "") + (i < turn ? " done" : "") + (o.uid === session.uid ? " me" : ""), title: o.name + " — Inicjatywa " + o.init + (o.roll ? " (z rzutem " + o.roll + ")" : "") },
       o.uid ? h("img", { src: portraitURL(o.portrait), alt: "" }) : h("span", { class: "npc-token", text: o.name[0] || "?" }),
       h("span", { class: "name", text: o.name }),
+      gm && store.npc(o.k) ? h("span", { class: "hp" + (store.npc(o.k).hp <= 0 ? " down" : ""), title: "Żywotność (widzi tylko GM)", text: "♥" + store.npc(o.k).hp }) : null,
       h("b", { class: "init", text: String(o.init) }));
+    if (gm && o.npc && onNpc) { chip.classList.add("clickable"); chip.addEventListener("click", () => onNpc(o)); }
     if (gm) chip.append(h("button", { type: "button", class: "chip-x", title: "Usuń z walki", onclick: async (e) => {
       e.stopPropagation();
       if (await confirmBox("Usunąć „" + o.name + "” z kolejki walki?", "Usuń")) store.remove(i).catch(() => {});
@@ -143,7 +190,7 @@ export function renderCombatBar(el, session, store) {
     gm ? h("div", { class: "combat-ctl" },
       h("button", { type: "button", class: "btn small", title: "Poprzedni", onclick: () => store.step(-1) }, "◀"),
       h("button", { type: "button", class: "btn small primary", onclick: () => store.step(1) }, "Następny ▶"),
-      h("button", { type: "button", class: "btn small danger", onclick: async () => { if (await confirmBox("Zakończyć walkę?", "Zakończ")) store.end(); } }, "Koniec")) : null);
+      h("button", { type: "button", class: "btn small danger", onclick: async () => { if (await confirmBox("Zakończyć walkę?", "Zakończ")) store.end(); } }, "Koniec")) : null || "");
   el.hidden = false;
   const cur = el.querySelector(".combat-chip.current");
   const box = el.querySelector(".combat-chips");

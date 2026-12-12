@@ -28,8 +28,11 @@ import { playLuck } from "./ui/effects.js";
 import { openGroupTest, openOpposedTest, openGmNotes, summaryWindow } from "./ui/gm-tools.js";
 import { StatusStore, statusStrip, openStatusDialog } from "./ui/status.js";
 import { CombatStore, openCombatSetup, renderCombatBar } from "./ui/combat.js";
+import { Bestiary } from "./bestiary.js";
+import { openBestiary, openMonsterCard } from "./ui/bestiary.js";
 
 let fb = null;
+let bestiary = null; // potwory Mistrza Gry (users/{uid}/bestiary)
 let account = null;
 let library = null;
 let session = null;
@@ -162,6 +165,7 @@ async function createLibraryCharacter() {
   return { id, ...newCharacter(v) };
 }
 
+$("bestiaryBtn").addEventListener("click", () => openBestiary(bestiary));
 $("newCharBtn").addEventListener("click", async () => {
   const c = await createLibraryCharacter();
   if (c) { renderLibrary(); openLibrarySheet(c.id); }
@@ -343,6 +347,7 @@ function closeSession() {
   if (rolls) rolls.close();
   if (statuses) statuses.stop();
   stopRerollAsks();
+  stopHits();
   if (combat) combat.stop();
   statuses = null;
   combat = null;
@@ -686,7 +691,7 @@ async function doTest(t, o, req = null, extra = {}) {
 // ---------- przerzuty ----------
 
 function canReroll(roll) {
-  return !!session && roll.uid === session.uid && known(roll) && roll.test && !roll.test.secret && roll.test.key && roll.test.key !== "npc" && !!roll.skill;
+  return !!session && roll.uid === session.uid && !roll.npc && known(roll) && roll.test && !roll.test.secret && roll.test.key && roll.test.key !== "npc" && !!roll.skill;
 }
 
 async function rerollTest(roll) {
@@ -817,7 +822,15 @@ function renderRequests() {
   // Prośba do mnie: duża karta na środku stołu (nie da się jej przeoczyć) i migający tytuł karty przeglądarki.
   const overlay = $("requestOverlay");
   const big = mine.filter(([id]) => !laterRequests.has(id));
-  overlay.replaceChildren(...big.map(([id, r]) => {
+  const myHits = Object.entries(hits).filter(([, x]) => x && x.to === session.uid);
+  overlay.replaceChildren(...myHits.map(([id, x]) => h("div", { class: "req-card hit-card" },
+    h("div", { class: "hit-icon", text: "⚔" }),
+    h("small", { class: "req-kicker", text: x.from + " trafia Cię" + (x.weapon ? " (" + x.weapon + ")" : "") }),
+    h("strong", { class: "req-title", text: x.dmg + " obrażeń" }),
+    x.loc ? h("div", { class: "req-tags" }, h("span", { text: "Lokacja: " + x.loc })) : null,
+    h("p", { class: "hit-help", text: "Odejmij Bonus Wytrzymałości i Punkty Pancerza" + (x.loc ? " z lokacji „" + x.loc + "”" : "") + ", a resztę odejmij od Żywotności." }),
+    h("button", { type: "button", class: "btn primary req-roll", onclick: () => fb.db.remove(session.ref("hits/" + id)).catch(() => {}) }, "Rozumiem"))),
+  ...big.map(([id, r]) => {
     const d = W.difficultyOf(r);
     const mode = requestMode(r);
     return h("div", { class: "req-card" },
@@ -833,7 +846,7 @@ function renderRequests() {
       h("button", { type: "button", class: "btn primary req-roll", onclick: (e) => { e.currentTarget.disabled = true; performRequest(id, r); } }, "🎲 Rzuć k100"),
       h("button", { type: "button", class: "btn small ghost req-later", onclick: () => { laterRequests.add(id); renderRequests(); } }, "Później (zwiń nad stół)"));
   }));
-  overlay.hidden = !big.length;
+  overlay.hidden = !big.length && !myHits.length;
   flashTitle(mine.length ? "🎲 Test od GM!" : "");
   const asks = Object.entries(rerollAsks).filter(([, a]) => a && !a.st);
   const askEls = [
@@ -1104,7 +1117,7 @@ function showBanner(roll) {
 // Test: testowana cecha świeci kolorem wyniku (Szczęście i Pech dostają dodatkowy efekt).
 // Zwykły k100 bez testu: każda wartość na karcie rzucającego świeci tak, jakby to był test przeciw niej.
 function highlightFor(roll) {
-  if (!known(roll)) return;
+  if (!known(roll) || roll.npc) return;
   const v = sheetViews.get(roll.uid);
   if (!v || !v.sheet) return;
   const t = testResult(roll);
@@ -1179,11 +1192,86 @@ function startCombatAndStatus() {
     }
   });
   combat.start();
+  startHits();
 }
+
+// Karta potwora z kolejki walki (tylko GM). Wszystkie rzuty potwora są prywatne (gracze ich nie widzą);
+// gracz dostaje tylko kartę z obrażeniami (lobbies/{kod}/hits).
+const monsterWins = new Map(); // k → okno
+const withNpc = (o) => ({ ...o, ...(combat.npc(o.k) || {}) });
+
+// Czeka, aż wysłany rzut pojawi się w kronice, i zwraca go (z wynikiem).
+async function waitRoll(id, ms = 4000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    const r = historyRolls.find((x) => x.id === id);
+    if (r && known(r)) return r;
+    await new Promise((res) => setTimeout(res, 120));
+  }
+  return null;
+}
+
+function openMonster(o) {
+  if (!session || !session.isGM) return;
+  const full = withNpc(o);
+  if (!full.m) { toast("Ten BN nie ma statystyk. Dodaj go z bestiariusza, żeby mieć jego kartę."); return; }
+  const win = openMonsterCard(full, {
+    targets: () => combat.order.filter((x) => x.uid && x.uid !== session.uid).map((x) => ({ uid: x.uid, name: x.name })),
+    test: async (t, diffId) => {
+      ensureAudio();
+      const dm = W.difficulty(diffId)[2];
+      const target = Math.max(0, t.value + dm);
+      const id = await doTest(t, { diff: diffId, dm, mod: 0, target, mode: "private" }, null, { as: o.name });
+      const r = id && (await waitRoll(id));
+      if (!r) { toast("Nie udało się odczytać wyniku rzutu.", "err"); return null; }
+      return W.resolve(r.dice[0].v, target);
+    },
+    damage: async (base, weapon) => {
+      ensureAudio();
+      const b = Math.max(-99, Math.min(99, Math.round(base) || 0));
+      try {
+        const id = await rolls.send("1k10" + (b > 0 ? "+" + b : b < 0 ? String(b) : ""), "private", { label: "Obrażenia: " + weapon, as: o.name });
+        const r = await waitRoll(id);
+        return r ? r.total : null;
+      } catch (e) { toast("Nie udało się rzucić: " + e.message, "err"); return null; }
+    },
+    send: (uid, info) => {
+      const ref = fb.db.push(session.ref("hits"));
+      return fb.db.set(ref, { to: uid, from: String(info.from).slice(0, 40), dmg: Math.max(0, Math.min(999, info.dmg | 0)), loc: info.loc || "", weapon: String(info.weapon || "").slice(0, 40), ts: fb.TS() })
+        .catch((e) => toast("Nie wysłano: " + e.message, "err"));
+    },
+    setHp: (v) => combat.setHp(o.k, v).catch((e) => toast(e.message, "err")),
+  });
+  monsterWins.set(o.k, win);
+}
+
+// Obrażenia od potworów wysłane przez GM: gracz widzi dużą kartę, dopóki jej nie zamknie.
+let hits = {};
+let hitsUnsub = null;
+const seenHits = new Set();
+function startHits() {
+  stopHits();
+  hitsUnsub = fb.db.onValue(session.ref("hits"), (s) => {
+    hits = s.val() || {};
+    for (const [id, x] of Object.entries(hits)) {
+      if (!x || x.to !== session.uid || seenHits.has(id)) continue;
+      seenHits.add(id);
+      turnSound();
+      if (comms) comms.system(x.from + " trafia Cię" + (x.loc ? " (" + x.loc + ")" : "") + ": " + x.dmg + " obrażeń.", "request");
+    }
+    renderRequests();
+  }, () => {});
+}
+function stopHits() { if (hitsUnsub) hitsUnsub(); hitsUnsub = null; hits = {}; }
 
 function renderCombat() {
   if (!combat || !session) return;
-  renderCombatBar($("combatBar"), session, combat);
+  renderCombatBar($("combatBar"), session, combat, (o) => openMonster(o));
+  // otwarte karty potworów odświeżają się (Żywotność), a karty usuniętych z walki się zamykają
+  for (const [k, win] of monsterWins) {
+    const o = combat.order.find((x) => x.k === k);
+    if (o && session.isGM && combat.npc(k)) win.refresh(withNpc(o)); else { win.close(); monsterWins.delete(k); }
+  }
 }
 
 function startComms() {
@@ -1296,7 +1384,8 @@ $("gmToolsBtn").addEventListener("click", (e) => {
     { label: "Notatki Mistrza Gry", onclick: () => openGmNotes(fb, session) },
     combat && combat.active
       ? { label: "Zakończ walkę", onclick: async () => { if (await confirmBox("Zakończyć walkę?", "Zakończ")) combat.end(); } }
-      : { label: "⚔ Zacznij walkę…", onclick: () => openCombatSetup(fb, session, combat).catch((er) => toast(er.message, "err")) },
+      : { label: "⚔ Zacznij walkę…", onclick: () => openCombatSetup(fb, session, combat, bestiary).catch((er) => toast(er.message, "err")) },
+    { label: "📖 Bestiariusz…", onclick: () => openBestiary(bestiary) },
   ]);
 });
 
@@ -1343,7 +1432,8 @@ setPlayerActions({
   }
   account = new Account(fb);
   library = new Library(fb);
-  window.__kosci = { fb, account, sheetViews, highlightFor, afterSettle, doTest, performRequest, rerollTest, startGroupTest, startOpposedTest, historyRolls, get rolls() { return rolls; }, get table() { return table; }, get comms() { return comms; }, get messages() { return messages; }, get session() { return session; }, get statuses() { return statuses; }, get combat() { return combat; } }; // do testów w konsoli
+  bestiary = new Bestiary(fb);
+  window.__kosci = { fb, account, sheetViews, highlightFor, afterSettle, doTest, performRequest, rerollTest, startGroupTest, startOpposedTest, historyRolls, get rolls() { return rolls; }, get table() { return table; }, get comms() { return comms; }, get messages() { return messages; }, get session() { return session; }, get statuses() { return statuses; }, get combat() { return combat; }, get bestiary() { return bestiary; } }; // do testów w konsoli
   const params = new URL(location.href).searchParams;
   const code = params.get("lobby") || params.get("pokoj");
   if (code && normalizeCode(code).length >= 3) pendingCode = normalizeCode(code);
