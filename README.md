@@ -63,7 +63,7 @@ Wyniki losuje przeglądarka, a reguły bazy pilnują, kto co czyta. Rozstrzygani
 ## Komunikacja
 
 - Prośba GM o test wyskakuje graczowi jako duża karta na środku ekranu (nad oknami kart), z sygnałem rogu i migającym tytułem karty przeglądarki. „Później” zwija ją do paska nad stołem.
-- Przerzut „Przerzuć od razu (GM się zgodził)” rzuca natychmiast, bez pytania GM; drugi przycisk przerzuca za Punkt Szczęścia.
+- Przerzut: „Poproś Mistrza Gry o przerzut” wysyła prośbę (lobbies/{kod}/rerollAsks). GM widzi ją nad stołem z przyciskami Zgoda i Odmowa; po zgodzie przerzut wykonuje się sam u gracza. Za Punkt Szczęścia przerzuca się od razu. GM przerzuca swoje testy bez pytania.
 - Pole pisania czatu i wiadomości prywatnych zajmuje całą szerokość panelu, rozmówcy są w rzędzie u góry.
 
 - Panel z prawej ma zakładki: **Rzuty**, **Czat**, **Prywatne**, **System**.
@@ -98,6 +98,7 @@ lobbies/{kod}/chat, inbox/{uid}  czat i prywatne wiadomości
 lobbies/{kod}/gmNotes         notatki GM (tylko GM)
 lobbies/{kod}/status/{uid}    stany (c) i rany krytyczne (crit); pisze GM albo właściciel
 lobbies/{kod}/combat         kolejka walki: round, turn, order (pisze tylko GM)
+lobbies/{kod}/rerollAsks     prośby o przerzut (gracz tworzy, GM ustawia st = ok/no)
 characters/{uid}/{id}/gms     zgoda dla GM kampanii, w której gra ta postać
 ```
 
