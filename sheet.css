@@ -218,3 +218,4 @@
 .s-dmg-val { font: 700 20px var(--title); text-align: center; color: #7a1a10; }
 .s-dmg-roll { white-space: nowrap; }
 .s-dmg-hint { margin: 6px 0 0; font-size: 12px; color: #5a4630; }
+.s-note { align-self: end; font-size: 12px; line-height: 1.3; }
