@@ -114,6 +114,18 @@
             "desc": { ".validate": "newData.isString() && newData.val().length <= 80" }
           }
         },
+        "npcs": {
+          ".read": "auth != null && root.child('lobbies').child($code).child('meta/gm').val() == auth.uid",
+          ".write": "auth != null && root.child('lobbies').child($code).child('meta/gm').val() == auth.uid"
+        },
+        "hits": {
+          ".read": "auth != null && root.child('lobbies').child($code).child('members').child(auth.uid).exists()",
+          ".write": "auth != null && root.child('lobbies').child($code).child('meta/gm').val() == auth.uid",
+          "$id": {
+            ".write": "auth != null && (root.child('lobbies').child($code).child('meta/gm').val() == auth.uid || (!newData.exists() && data.child('to').val() == auth.uid))",
+            ".validate": "!newData.exists() || (newData.hasChildren(['to', 'from', 'dmg', 'ts']) && newData.child('dmg').isNumber() && newData.child('from').isString() && newData.child('from').val().length <= 40)"
+          }
+        },
         "combat": {
           ".read": "auth != null && root.child('lobbies').child($code).child('members').child(auth.uid).exists()",
           ".write": "auth != null && root.child('lobbies').child($code).child('meta/gm').val() == auth.uid",

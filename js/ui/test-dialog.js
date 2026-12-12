@@ -67,7 +67,7 @@ export function openTestDialog(opts) {
   const gmRoll = opts.isGM && opts.kind === "roll";
   const modeOpts = gmRoll ? ["public", "private"] : ["public", "private", "hidden"];
   const modeLabels = gmRoll ? { private: ["Prywatny", "Rzut i wynik widzisz tylko Ty"] } : {};
-  const mode = modePicker(modeOpts, fixed ? fixed.mode : "public", modeLabels, !!fixed);
+  const mode = modePicker(modeOpts, fixed ? fixed.mode : opts.mode || "public", modeLabels, !!fixed);
 
   const target = () => Math.max(0, opts.test.value + dm() + st.mod);
   function render() {
