@@ -42,11 +42,11 @@ Stół pokazuje jeden rzut naraz: nowy rzut czyści stół, a rzuty, które przy
 
 ## Portrety
 
-Lista ras i portretów jest w `js/portraits.js`. Na razie portrety to szkice zastępcze rysowane przez kod.
-Żeby dodać prawdziwą ilustrację, wrzuć plik do `portraits/` i dopisz `src` do wpisu, np.:
+Lista ras i portretów jest w `js/portraits.js`, a obrazy w `portraits/` (wygenerowane w ChatGPT, arkusz po 4 na rasę). Wpis bez `src` rysuje się jako szkic zastępczy z kodu.
+Żeby dodać portret, wrzuć plik do `portraits/` i dopisz wpis, np.:
 
 ```js
-{ id: "dwarf-m1", sex: "m", src: "portraits/dwarf-m1.webp" }
+{ id: "dwarf-m1", sex: "m", src: "portraits/dwarf-m1.jpg" }
 ```
 
 Nowa rasa to nowy obiekt w tablicy `RACES` (interfejs zbuduje zakładkę sam). Format: 3:4, np. 480×640 px, WebP lub PNG,

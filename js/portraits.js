@@ -1,53 +1,53 @@
 // Rasy i portrety postaci. Żeby dodać rasę albo portret, dopisz wpis poniżej:
-//   { id: "human-m3", sex: "m", src: "portraits/human-m3.webp" }
+//   { id: "human-m3", sex: "m", src: "portraits/human-m3.jpg" }
 // Bez `src` portret jest rysowany jako szkic zastępczy (pergamin i tusz),
 // więc interfejs działa, zanim powstaną prawdziwe ilustracje.
-// Zalecany format plików: 3:4, np. 480×640 px, WebP lub PNG.
+// Format plików: 3:4, 480×640 px (JPG, WebP lub PNG). Obecne portrety wygenerowano w ChatGPT.
 
 export const RACES = [
   {
     id: "human", name: "Ludzie", wash: "#9c7b4b",
     portraits: [
-      { id: "human-m1", sex: "m", look: { hair: "short", beard: "stubble" } },
-      { id: "human-m2", sex: "m", look: { hair: "hood", beard: "moustache" } },
-      { id: "human-f1", sex: "f", look: { hair: "long" } },
-      { id: "human-f2", sex: "f", look: { hair: "bun", scar: true } },
+      { id: "human-m1", sex: "m", src: "portraits/human-m1.jpg", look: { hair: "short", beard: "stubble" } },
+      { id: "human-m2", sex: "m", src: "portraits/human-m2.jpg", look: { hair: "hood", beard: "moustache" } },
+      { id: "human-f1", sex: "f", src: "portraits/human-f1.jpg", look: { hair: "long" } },
+      { id: "human-f2", sex: "f", src: "portraits/human-f2.jpg", look: { hair: "bun", scar: true } },
     ],
   },
   {
     id: "dwarf", name: "Krasnoludy", wash: "#8c5a3c",
     portraits: [
-      { id: "dwarf-m1", sex: "m", look: { hair: "bald", beard: "long", braid: true } },
-      { id: "dwarf-m2", sex: "m", look: { hair: "helm", beard: "forked" } },
-      { id: "dwarf-f1", sex: "f", look: { hair: "braids" } },
-      { id: "dwarf-f2", sex: "f", look: { hair: "helm" } },
+      { id: "dwarf-m1", sex: "m", src: "portraits/dwarf-m1.jpg", look: { hair: "bald", beard: "long", braid: true } },
+      { id: "dwarf-m2", sex: "m", src: "portraits/dwarf-m2.jpg", look: { hair: "helm", beard: "forked" } },
+      { id: "dwarf-f1", sex: "f", src: "portraits/dwarf-f1.jpg", look: { hair: "braids" } },
+      { id: "dwarf-f2", sex: "f", src: "portraits/dwarf-f2.jpg", look: { hair: "helm" } },
     ],
   },
   {
     id: "high-elf", name: "Elfy wysokie", wash: "#6f7f95",
     portraits: [
-      { id: "high-elf-m1", sex: "m", look: { hair: "long", circlet: true } },
-      { id: "high-elf-m2", sex: "m", look: { hair: "tied" } },
-      { id: "high-elf-f1", sex: "f", look: { hair: "long", circlet: true } },
-      { id: "high-elf-f2", sex: "f", look: { hair: "tied" } },
+      { id: "high-elf-m1", sex: "m", src: "portraits/high-elf-m1.jpg", look: { hair: "long", circlet: true } },
+      { id: "high-elf-m2", sex: "m", src: "portraits/high-elf-m2.jpg", look: { hair: "tied" } },
+      { id: "high-elf-f1", sex: "f", src: "portraits/high-elf-f1.jpg", look: { hair: "long", circlet: true } },
+      { id: "high-elf-f2", sex: "f", src: "portraits/high-elf-f2.jpg", look: { hair: "tied" } },
     ],
   },
   {
     id: "wood-elf", name: "Elfy leśne", wash: "#5f7a52",
     portraits: [
-      { id: "wood-elf-m1", sex: "m", look: { hair: "hood", leaves: true } },
-      { id: "wood-elf-m2", sex: "m", look: { hair: "wild", paint: true } },
-      { id: "wood-elf-f1", sex: "f", look: { hair: "wild", leaves: true } },
-      { id: "wood-elf-f2", sex: "f", look: { hair: "hood", paint: true } },
+      { id: "wood-elf-m1", sex: "m", src: "portraits/wood-elf-m1.jpg", look: { hair: "hood", leaves: true } },
+      { id: "wood-elf-m2", sex: "m", src: "portraits/wood-elf-m2.jpg", look: { hair: "wild", paint: true } },
+      { id: "wood-elf-f1", sex: "f", src: "portraits/wood-elf-f1.jpg", look: { hair: "wild", leaves: true } },
+      { id: "wood-elf-f2", sex: "f", src: "portraits/wood-elf-f2.jpg", look: { hair: "hood", paint: true } },
     ],
   },
   {
     id: "halfling", name: "Niziołki", wash: "#a07a48",
     portraits: [
-      { id: "halfling-m1", sex: "m", look: { hair: "curly" } },
-      { id: "halfling-m2", sex: "m", look: { hair: "curly", hat: true } },
-      { id: "halfling-f1", sex: "f", look: { hair: "curly", scarf: true } },
-      { id: "halfling-f2", sex: "f", look: { hair: "bun" } },
+      { id: "halfling-m1", sex: "m", src: "portraits/halfling-m1.jpg", look: { hair: "curly" } },
+      { id: "halfling-m2", sex: "m", src: "portraits/halfling-m2.jpg", look: { hair: "curly", hat: true } },
+      { id: "halfling-f1", sex: "f", src: "portraits/halfling-f1.jpg", look: { hair: "curly", scarf: true } },
+      { id: "halfling-f2", sex: "f", src: "portraits/halfling-f2.jpg", look: { hair: "bun" } },
     ],
   },
 ];
