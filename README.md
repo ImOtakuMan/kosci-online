@@ -64,8 +64,7 @@ Wyniki losuje przeglądarka, a reguły bazy pilnują, kto co czyta. Rozstrzygani
 
 - Prośba GM o test wyskakuje graczowi jako duża karta na środku ekranu (nad oknami kart), z sygnałem rogu i migającym tytułem karty przeglądarki. „Później” zwija ją do paska nad stołem.
 - Przerzut: „Poproś Mistrza Gry o przerzut” wysyła prośbę (lobbies/{kod}/rerollAsks). GM widzi ją nad stołem z przyciskami Zgoda i Odmowa; po zgodzie przerzut wykonuje się sam u gracza. Za Punkt Szczęścia przerzuca się od razu. GM przerzuca swoje testy bez pytania.
-- Żywotność: pasek pod portretem przy stole (♥ obecna / max z karty postaci; pole „Żywotność ręcznie” na stronie 2 karty nadpisuje wyliczone maksimum). Gracz widzi tylko swój, GM wszystkie; kliknięcie otwiera szybkie − Rany / + Leczenie / Pełna (zapis w polu „Obecna” na karcie). Na karcie trafienia „Przyjmij obrażenia” liczy obrażenia − BWt − PP z lokacji (co najmniej 1 rana) i odejmuje od Obecnej; przy 0 podpowiada ranę krytyczną.
-- Bestiariusz (ekran główny albo Narzędzia GM → „Bestiariusz…”): potwory i BN-y z cechami, bronią (obrażenia jak „+BS+5”), Żywotnością, PP i notatkami. Zapisują się na koncie GM (users/{uid}/bestiary), są też gotowe przykłady (ork, goblin, bandyta, strażnik, wilk, szkielet, zwierzoczłek, szczur). W oknie „Zacznij walkę…” dodajesz je z listy (Inicjatywa = ich I); kliknięcie potwora na pasku walki otwiera jego kartę: testy, obrażenia k10 + broń i Żywotność. Gracze nie widzą statystyk, Żywotności ani rzutów potworów (dane w lobbies/{kod}/npcs czyta tylko GM, rzuty są prywatnymi rzutami GM). Atak w 3 krokach na karcie potwora: rzut na trafienie (z lokacją), rzut obrażeń k10 + broń, „Wyślij obrażenia” — gracz dostaje dużą kartę „Ork trafia Cię: X obrażeń, lokacja” (lobbies/{kod}/hits).
+- Żywotność: pasek pod portretem przy stole (♥ obecna / max z karty postaci; pole „Żywotność ręcznie” na stronie 2 karty nadpisuje wyliczone maksimum). Gracz widzi tylko swój, GM wszystkie; kliknięcie otwiera szybkie − Rany / + Leczenie / Pełna (zapis w polu „Obecna” na karcie).
 - Pole pisania czatu i wiadomości prywatnych zajmuje całą szerokość panelu, rozmówcy są w rzędzie u góry.
 
 - Panel z prawej ma zakładki: **Rzuty**, **Czat**, **Prywatne**, **System**.
@@ -79,9 +78,8 @@ Wyniki losuje przeglądarka, a reguły bazy pilnują, kto co czyta. Rozstrzygani
 - Kliknięcie portretu innego gracza daje: kartę postaci, **Przekaż status GM** (także w trakcie sesji) i **Usuń z kampanii**.
 - Gdy GM jest offline dłużej niż 2 minuty, inni gracze mogą przejąć rolę.
 
-## Walka i stany
+## Stany i dźwięki
 
-- **Walka** (Narzędzia GM → „Zacznij walkę…”): GM zaznacza uczestników, Inicjatywa graczy jest brana z kart, BN-y dopisuje się ręcznie (także kilku naraz, np. „Ork ×3”). Kolejność według Inicjatywy, przy remisie Zwinność; opcjonalnie Inicjatywa + 1k10. Nad stołem pasek kolejki z numerem rundy, GM ma przyciski Następny, Poprzedni i Koniec, a najechanie na uczestnika pozwala usunąć go z walki. Gracz, na którego przyszła kolej, słyszy róg i dostaje komunikat.
 - **Stany** (Podpalenie, Krwawienie, Oślepienie, Panika, Ogłuszenie, Pochwycenie, Zmęczenie, Zatrucie, Powalenie, Oszołomienie, Zaskoczenie, Utrata przytomności) i **rany krytyczne** (nazwa, lokacja, skutki): ikonki pod portretem, okno po kliknięciu ikonek albo z menu portretu. Zmienia GM (każdemu) i gracz (sobie), widzą wszyscy. Ikonki w `assets/stol/stany/`.
 - **Dźwięk kości** zależy od materiału skórki (kość, drewno, kamień, metal, szkło, żywica; `skinMaterial` w `js/skins.js`).
 
@@ -99,7 +97,6 @@ lobbies/{kod}/rolls, whisper, gmResults, gmDetails, presence, kicked
 lobbies/{kod}/chat, inbox/{uid}  czat i prywatne wiadomości
 lobbies/{kod}/gmNotes         notatki GM (tylko GM)
 lobbies/{kod}/status/{uid}    stany (c) i rany krytyczne (crit); pisze GM albo właściciel
-lobbies/{kod}/combat         kolejka walki: round, turn, order (pisze tylko GM)
 lobbies/{kod}/rerollAsks     prośby o przerzut (gracz tworzy, GM ustawia st = ok/no)
 characters/{uid}/{id}/gms     zgoda dla GM kampanii, w której gra ta postać
 ```
