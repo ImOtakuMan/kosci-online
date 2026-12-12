@@ -263,6 +263,7 @@ function afterJoin() {
   wireSession();
   startComms();
   startCombatAndStatus();
+  startRerollAsks();
   trackSystem();
   rolls.start();
   fillCampaign();
@@ -341,6 +342,7 @@ function closeSession() {
   flashTitle("");
   if (rolls) rolls.close();
   if (statuses) statuses.stop();
+  stopRerollAsks();
   if (combat) combat.stop();
   statuses = null;
   combat = null;
@@ -712,12 +714,78 @@ async function rerollTest(roll) {
     h("p", { class: "muted", text: "Poprzedni wynik zostaje w kronice. Zasady 4 ed.: Punkt Szczęścia pozwala przerzucić nieudany test." }),
     h("div", { class: "row end wrap" },
       h("button", { type: "button", class: "btn", onclick: () => dlg.close() }, "Anuluj"),
-      h("button", { type: "button", class: "btn", onclick: () => go(false) }, "Przerzuć od razu (GM się zgodził)"),
+      session.isGM
+        ? h("button", { type: "button", class: "btn", onclick: () => go(false) }, "Przerzuć od razu (jesteś GM)")
+        : h("button", { type: "button", class: "btn", onclick: () => { dlg.close(); askReroll(roll, r); } }, "Poproś Mistrza Gry o przerzut"),
       h("button", { type: "button", class: "btn primary", disabled: fortune > 0 ? null : true, onclick: () => go(true) },
         "Za Punkt Szczęścia (masz " + fortune + ")")));
   dlg.addEventListener("close", () => dlg.remove());
   document.body.append(dlg);
   dlg.showModal();
+}
+
+// ---------- prośby o przerzut za zgodą GM ----------
+// lobbies/{kod}/rerollAsks/{id} = { uid, name, roll, label, desc, test, mode, ts, st? }.
+// Gracz prosi, GM ustawia st = "ok" albo "no", a klient gracza sam wykonuje przerzut i usuwa prośbę.
+let rerollAsks = {};
+let rerollUnsub = null;
+const handledAsks = new Set();
+const seenAsks = new Set();
+
+function startRerollAsks() {
+  const q = fb.db.query(session.ref("rerollAsks"), fb.db.orderByChild("ts"), fb.db.limitToLast(30));
+  rerollUnsub = fb.db.onValue(q, (s) => { rerollAsks = s.val() || {}; onRerollAsks(); }, () => {});
+}
+function stopRerollAsks() {
+  if (rerollUnsub) rerollUnsub();
+  rerollUnsub = null;
+  rerollAsks = {};
+}
+
+async function askReroll(roll, r) {
+  const t = roll.test;
+  const me = session.me || {};
+  const ref = fb.db.push(session.ref("rerollAsks"));
+  const test = { label: t.label, key: t.key, base: t.base, diff: t.diff || "", dm: t.dm || 0, mod: t.mod || 0, target: t.target || roll.skill };
+  if (t.grp) test.grp = t.grp;
+  if (t.opp) test.opp = t.opp;
+  const doc = {
+    uid: session.uid, name: String(me.char || me.player || "Gracz").slice(0, 40), roll: roll.id,
+    label: String(t.label || "Test").slice(0, 60),
+    desc: String(r.roll).padStart(2, "0") + " przeciw " + roll.skill + ": " + W.OUTCOME_TEXT[r.outcome].toLowerCase() + " " + W.slText(r) + " PS",
+    test, mode: roll.mode, ts: fb.TS(),
+  };
+  try { await fb.db.set(ref, doc); toast("Wysłano prośbę o przerzut do Mistrza Gry."); }
+  catch (e) { toast("Nie udało się wysłać prośby: " + e.message, "err"); }
+}
+
+function onRerollAsks() {
+  for (const [id, a] of Object.entries(rerollAsks)) {
+    if (!a) continue;
+    if (a.uid === session.uid && a.st && !handledAsks.has(id)) {
+      handledAsks.add(id);
+      if (a.st === "ok") {
+        toast("Mistrz Gry zgodził się na przerzut: " + a.label);
+        const t = a.test || {};
+        doTest({ label: t.label, key: t.key, value: t.base },
+          { diff: t.diff, dm: t.dm, mod: t.mod, target: t.target, mode: a.mode || "public" },
+          { grp: t.grp, opp: t.opp }, { rr: a.roll })
+          .finally(() => fb.db.remove(session.ref("rerollAsks/" + id)).catch(() => {}));
+      } else {
+        toast("Mistrz Gry nie zgodził się na przerzut: " + a.label, "err");
+        fb.db.remove(session.ref("rerollAsks/" + id)).catch(() => {});
+      }
+    }
+    if (session.isGM && !a.st && a.uid !== session.uid && !seenAsks.has(id)) {
+      seenAsks.add(id);
+      if (fb.serverNow() - (a.ts || 0) < 60000) { turnSound(); toast(a.name + " prosi o przerzut: " + a.label); }
+    }
+  }
+  renderRequests();
+}
+
+function answerReroll(id, ok) {
+  fb.db.set(session.ref("rerollAsks/" + id + "/st"), ok ? "ok" : "no").catch((e) => toast("Nie udało się: " + e.message, "err"));
 }
 
 // ---------- prośby GM o testy ----------
@@ -767,7 +835,19 @@ function renderRequests() {
   }));
   overlay.hidden = !big.length;
   flashTitle(mine.length ? "🎲 Test od GM!" : "");
+  const asks = Object.entries(rerollAsks).filter(([, a]) => a && !a.st);
+  const askEls = [
+    ...(session.isGM ? asks.filter(([, a]) => a.uid !== session.uid) : []).map(([id, a]) => h("div", { class: "request mine reroll-ask" },
+      h("span", {}, h("b", { text: a.name }), " prosi o przerzut: ", h("b", { text: a.label }), " (" + (a.desc || "") + ")"),
+      h("span", { class: "row" },
+        h("button", { type: "button", class: "btn small primary", onclick: () => answerReroll(id, true) }, "Zgoda"),
+        h("button", { type: "button", class: "btn small danger", onclick: () => answerReroll(id, false) }, "Odmowa")))),
+    ...asks.filter(([, a]) => a.uid === session.uid).map(([id, a]) => h("div", { class: "request" },
+      h("span", {}, "Czekam na zgodę Mistrza Gry na przerzut: ", h("b", { text: a.label })),
+      h("button", { type: "button", class: "btn small ghost", onclick: () => fb.db.remove(session.ref("rerollAsks/" + id)).catch(() => {}) }, "Anuluj"))),
+  ];
   box.replaceChildren(
+    ...askEls,
     ...mine.filter(([id]) => laterRequests.has(id)).map(([id, r]) => h("div", { class: "request mine" },
       h("span", {}, "Mistrz Gry prosi o test: ", h("b", { text: requestDesc(r) })),
       h("button", { type: "button", class: "btn small primary", onclick: (e) => { e.currentTarget.disabled = true; performRequest(id, r); } }, "Rzuć k100"))),

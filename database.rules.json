@@ -103,6 +103,17 @@
             "$other": { ".validate": false }
           }
         },
+        "rerollAsks": {
+          ".read": "auth != null && root.child('lobbies').child($code).child('members').child(auth.uid).exists()",
+          ".indexOn": ["ts"],
+          "$id": {
+            ".write": "auth != null && root.child('lobbies').child($code).child('members').child(auth.uid).exists() && ((!data.exists() && newData.child('uid').val() == auth.uid && !newData.child('st').exists()) || (data.exists() && !newData.exists() && data.child('uid').val() == auth.uid) || root.child('lobbies').child($code).child('meta/gm').val() == auth.uid)",
+            ".validate": "!newData.exists() || (newData.hasChildren(['uid', 'roll', 'label', 'ts']) && newData.child('label').isString() && newData.child('label').val().length <= 60 && newData.child('roll').isString() && newData.child('roll').val().length <= 40)",
+            "st": { ".validate": "newData.val() == 'ok' || newData.val() == 'no'" },
+            "name": { ".validate": "newData.isString() && newData.val().length <= 40" },
+            "desc": { ".validate": "newData.isString() && newData.val().length <= 80" }
+          }
+        },
         "combat": {
           ".read": "auth != null && root.child('lobbies').child($code).child('members').child(auth.uid).exists()",
           ".write": "auth != null && root.child('lobbies').child($code).child('meta/gm').val() == auth.uid",
