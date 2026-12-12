@@ -95,7 +95,7 @@ export function blank() {
     ap: { head: 0, larm: 0, rarm: 0, body: 0, lleg: 0, rleg: 0, shield: 0 },
     trappings: [],
     wealth: { zk: 0, s: 0, p: 0 },
-    wounds: { hardy: 0, cur: "" },
+    wounds: { hardy: 0, cur: "", max: "" },
     spells: [],
     sin: 0,
     psych: "",
@@ -164,7 +164,9 @@ export function derived(d) {
     ch, skills, adv, BS, BWt, BSW,
     walk: sz * 2, run: sz * 4,
     xpTotal: num(d.xp.cur) + num(d.xp.spent),
-    wounds: BS + 2 * BWt + BSW + num(d.wounds.hardy) * BWt,
+    // Żywotność: wpisana ręcznie (np. BN albo szybka postać) zastępuje wyliczoną
+    woundsCalc: BS + 2 * BWt + BSW + num(d.wounds.hardy) * BWt,
+    wounds: num(d.wounds.max) > 0 ? num(d.wounds.max) : BS + 2 * BWt + BSW + num(d.wounds.hardy) * BWt,
     enc: { weapons: encW, armour: encA, trappings: encT, max: BS + BWt, total: encW + encA + encT },
   };
 }
