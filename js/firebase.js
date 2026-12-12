@@ -1,6 +1,6 @@
-// Jedno miejsce startu Firebase: aplikacja, anonimowe logowanie i baza.
-// Gracze się nie logują: każda przeglądarka dostaje stały, niewidoczny identyfikator (uid),
-// dzięki któremu reguły bazy wiedzą, kto jest GM, a powrót po odświeżeniu zachowuje postać i rolę.
+// Jedno miejsce startu Firebase: aplikacja, logowanie i baza.
+// Gracze mają konta (nick i hasło). Identyfikator konta (uid) mówi regułom bazy,
+// kto jest GM, czyja jest postać i kto może czytać ukryte wyniki.
 
 import { firebaseConfig } from "./firebase-config.js";
 
@@ -19,17 +19,18 @@ export function initFirebase() {
     const app = initializeApp(firebaseConfig);
     const auth = authMod.getAuth(app);
     await authMod.setPersistence(auth, authMod.browserLocalPersistence);
-    const user = await new Promise((resolve, reject) => {
-      const stop = authMod.onAuthStateChanged(auth, (u) => {
-        if (u) { stop(); resolve(u); }
-      });
-      if (!auth.currentUser) authMod.signInAnonymously(auth).catch(reject);
+    // czekamy, aż Firebase odczyta zapamiętane logowanie (albo stwierdzi, że go nie ma)
+    await new Promise((resolve) => {
+      const stop = authMod.onAuthStateChanged(auth, () => { stop(); resolve(); });
     });
     const base = db.getDatabase(app);
     let offset = 0;
     db.onValue(db.ref(base, ".info/serverTimeOffset"), (s) => (offset = s.val() || 0));
     return {
-      uid: user.uid,
+      get uid() { return auth.currentUser ? auth.currentUser.uid : null; },
+      get user() { return auth.currentUser; },
+      auth,
+      authMod,
       db,
       base,
       ref: (path) => (path ? db.ref(base, path) : db.ref(base)),

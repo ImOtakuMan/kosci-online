@@ -9,6 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="sheet.css" />
 </head>
 <body>
   <div id="loading" class="loading">
@@ -16,47 +17,85 @@
     <p id="loadingText">Rozkładam stół…</p>
   </div>
 
-  <!-- Ekran startowy -->
-  <section id="landing" class="view landing" hidden>
+  <!-- Logowanie -->
+  <section id="auth" class="view landing" hidden>
     <div class="landing-card parchment">
       <h1>Stół do kości</h1>
       <p class="sub">Wspólny stół na sesje RPG w mrocznym Starym Świecie</p>
-      <div id="resumeBox"></div>
-      <button id="createBtn" class="btn primary big" type="button">Utwórz nowe lobby</button>
-      <div class="divider"><span>albo dołącz do drużyny</span></div>
-      <form id="joinForm" class="join-form">
-        <input id="joinCode" maxlength="24" autocomplete="off" spellcheck="false" placeholder="Kod lobby, np. KR4ST" aria-label="Kod lobby" />
-        <button class="btn" type="submit">Dołącz</button>
+      <form id="authForm" class="auth-form">
+        <label>Nick <input id="authNick" maxlength="20" autocomplete="username" spellcheck="false" required /></label>
+        <label>Hasło <input id="authPass" type="password" minlength="6" autocomplete="current-password" required /></label>
+        <div class="row">
+          <button class="btn primary" type="submit" data-act="login">Zaloguj</button>
+          <button class="btn" type="submit" data-act="register">Załóż konto</button>
+        </div>
       </form>
-      <p id="landingMsg" class="error" hidden></p>
+      <p class="muted small-note">Konto to tylko nick i hasło, bez maila. Zapamiętaj hasło: odzyskać je może tylko właściciel stołu.</p>
+      <p id="authMsg" class="error" hidden></p>
     </div>
   </section>
 
-  <!-- Tworzenie postaci przed wejściem do lobby -->
-  <section id="setup" class="view setup" hidden>
+  <!-- Ekran startowy po zalogowaniu -->
+  <section id="landing" class="view" hidden>
     <header class="bar">
       <h1 class="bar-title">Stół do kości</h1>
-      <span class="code-chip">Lobby <b class="lobbyCode"></b></span>
-      <button class="btn small ghost backBtn" type="button">Wróć</button>
+      <span class="spacer"></span>
+      <span class="who-chip">Zalogowano: <b id="meNick"></b></span>
+      <button id="logoutBtn" class="btn small ghost" type="button">Wyloguj</button>
     </header>
-    <div class="setup-wrap">
+    <div class="home-grid">
       <div class="panel parchment">
-        <h2>Kim jesteś w tej drużynie?</h2>
-        <p id="setupInfo" class="muted"></p>
-        <div id="setupEditor"></div>
+        <h2>Twoje kampanie</h2>
+        <div id="campaignList" class="campaign-list"></div>
+        <div class="divider"><span>nowa przygoda</span></div>
+        <form id="createForm" class="join-form">
+          <input id="campaignName" maxlength="48" placeholder="Nazwa kampanii, np. Wewnętrzny Wróg" aria-label="Nazwa nowej kampanii" />
+          <button class="btn primary" type="submit">Utwórz kampanię</button>
+        </form>
+        <form id="joinForm" class="join-form">
+          <input id="joinCode" maxlength="24" autocomplete="off" spellcheck="false" placeholder="Kod zaproszenia, np. KR4ST" aria-label="Kod kampanii" />
+          <button class="btn" type="submit">Dołącz</button>
+        </form>
+        <p id="landingMsg" class="error" hidden></p>
+      </div>
+      <div class="panel parchment">
+        <h2>Twoje postacie</h2>
+        <p class="muted">Postać z biblioteki kopiuje się do kampanii, więc w każdej kampanii rozwija się osobno.</p>
+        <div id="charList" class="char-list"></div>
+        <button id="newCharBtn" class="btn" type="button">+ Nowa postać</button>
       </div>
     </div>
   </section>
 
-  <!-- Lobby -->
-  <section id="lobby" class="view" hidden>
+  <!-- Wybór postaci przy dołączaniu do kampanii -->
+  <section id="setup" class="view setup" hidden>
     <header class="bar">
       <h1 class="bar-title">Stół do kości</h1>
-      <span class="code-chip" title="Kod lobby">Lobby <b class="lobbyCode"></b></span>
+      <span class="code-chip">Kampania <b class="lobbyCode"></b></span>
+      <button class="btn small ghost backBtn" type="button">Wróć</button>
+    </header>
+    <div class="setup-wrap">
+      <div class="panel parchment">
+        <h2 id="setupTitle">Kim jesteś w tej drużynie?</h2>
+        <p id="setupInfo" class="muted"></p>
+        <div id="setupChars" class="char-list pick"></div>
+        <div class="row">
+          <button id="setupNewChar" class="btn" type="button">+ Nowa postać</button>
+          <button id="setupNoChar" class="btn ghost" type="button" hidden>Prowadzę bez postaci</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Lobby kampanii -->
+  <section id="lobby" class="view" hidden>
+    <header class="bar">
+      <h1 class="bar-title campaignName">Stół do kości</h1>
+      <span class="code-chip" title="Kod zaproszenia">Kod <b class="lobbyCode"></b></span>
       <button class="btn small copyLink" type="button">Kopiuj zaproszenie</button>
       <span class="spacer"></span>
       <span class="conn"></span>
-      <button class="btn small ghost leaveBtn" type="button">Opuść lobby</button>
+      <button class="btn small ghost backBtn" type="button">Wyjdź</button>
     </header>
     <div class="lobby-grid">
       <div class="panel wood party">
@@ -66,8 +105,9 @@
         <div id="lobbyActions" class="lobby-actions"></div>
       </div>
       <div class="panel parchment">
-        <h2>Twoja postać</h2>
-        <div id="lobbyEditor"></div>
+        <h2>Twoja postać w tej kampanii</h2>
+        <div id="lobbyMe"></div>
+        <div id="lobbyGM"></div>
       </div>
     </div>
   </section>
@@ -75,19 +115,22 @@
   <!-- Sesja przy stole -->
   <section id="session" class="view" hidden>
     <header class="bar">
-      <h1 class="bar-title">Stół do kości</h1>
-      <span class="code-chip">Lobby <b class="lobbyCode"></b></span>
+      <h1 class="bar-title campaignName">Stół do kości</h1>
+      <span class="code-chip">Kod <b class="lobbyCode"></b></span>
       <button class="btn small copyLink" type="button">Kopiuj zaproszenie</button>
       <span class="spacer"></span>
       <span class="conn"></span>
+      <button id="sheetBtn" class="btn small" type="button">Karta postaci</button>
+      <button id="tableBtn" class="btn small" type="button" hidden>Wygląd stołu</button>
       <button id="skinBtn" class="btn small" type="button">Moje kości</button>
       <button id="soundBtn" class="btn small icon" type="button" title="Dźwięk">🔊</button>
       <button id="endBtn" class="btn small danger" type="button" hidden>Zakończ sesję</button>
-      <button class="btn small ghost leaveBtn" type="button">Opuść</button>
+      <button class="btn small ghost backBtn" type="button">Wyjdź</button>
     </header>
     <div class="session-grid">
       <aside id="seats" class="seats" aria-label="Gracze przy stole"></aside>
       <div class="table-col">
+        <div id="requests" class="requests" hidden></div>
         <div class="table-frame">
           <canvas id="table"></canvas>
           <div id="banner" class="banner" hidden></div>
@@ -96,7 +139,7 @@
         <div id="tray" class="tray panel wood"></div>
       </div>
       <aside class="history-panel panel parchment">
-        <h2>Kronika rzutów <small>kliknij, by powtórzyć</small></h2>
+        <h2>Kronika rzutów <small>kliknij wpis, by powtórzyć</small></h2>
         <ol id="history"></ol>
       </aside>
     </div>

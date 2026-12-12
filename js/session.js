@@ -26,6 +26,7 @@ export class Session extends EventTarget {
     this.members = {};
     this.presence = {};
     this.kicked = {};
+    this.requests = {};
     this.connected = false;
     this.loaded = { meta: false, members: false };
     this.unsubs = [];
@@ -40,8 +41,10 @@ export class Session extends EventTarget {
 
   emit(type, detail) { this.dispatchEvent(new CustomEvent(type, { detail })); }
 
-  // Wchodzi do lobby: zakłada je, gdy nie istnieje (wtedy ja jestem GM), i zapisuje moją postać.
-  async join(profile) {
+  // Wchodzi do kampanii: zakłada ją, gdy nie istnieje (wtedy ja jestem GM), i zapisuje moją postać.
+  // profile: { player, char, race, portrait, skin, charId, noChar }; sheet: kopia karty do kampanii
+  // (undefined = nie ruszaj karty); create: { name, system } przy zakładaniu nowej kampanii.
+  async join(profile, { sheet = undefined, create = null } = {}) {
     const { db } = this.fb;
     const metaSnap = await db.get(this.ref("meta"));
     const kickedSnap = await db.get(this.ref("kicked/" + this.uid));
@@ -57,14 +60,18 @@ export class Session extends EventTarget {
       ready: existing ? !!existing.ready : false,
       joinedAt: existing && existing.joinedAt ? existing.joinedAt : this.fb.TS(),
     };
+    if (profile.charId) member.charId = String(profile.charId);
+    if (profile.noChar) member.noChar = true;
     if (!metaSnap.exists()) {
+      const c = create || {};
       await db.update(this.fb.ref(""), {
-        [this.path + "/meta"]: { gm: this.uid, state: "lobby", createdAt: this.fb.TS() },
+        [this.path + "/meta"]: { gm: this.uid, state: "lobby", createdAt: this.fb.TS(), name: String(c.name || "Kampania").slice(0, 48), table: "felt", system: c.system || "wfrp4" },
         [this.path + "/members/" + this.uid]: member,
       });
     } else {
       await db.set(this.ref("members/" + this.uid), member);
     }
+    if (sheet !== undefined) await db.set(this.ref("sheets/" + this.uid), sheet);
     this.subscribe();
     // czekamy na pierwszy stan lobby i własną kartę, żeby widok miał z czego się zbudować
     await new Promise((resolve) => {
@@ -108,6 +115,8 @@ export class Session extends EventTarget {
     });
     on("presence", (s) => { this.presence = s.val() || {}; this.emit("change"); });
     on("kicked/" + this.uid, (s) => { if (s.exists()) this.emit("kicked"); });
+    const rq = db.query(this.ref("requests"), db.orderByChild("ts"), db.limitToLast(30));
+    this.unsubs.push(db.onValue(rq, (s) => { this.requests = s.val() || {}; this.emit("requests"); }, () => {}));
 
     const meRef = this.ref("presence/" + this.uid);
     this.unsubs.push(db.onValue(this.fb.ref(".info/connected"), (s) => {
@@ -190,6 +199,21 @@ export class Session extends EventTarget {
       .map(([uid]) => uid)[0];
   }
 
+  setTable(id) { return this.fb.db.set(this.ref("meta/table"), id); }
+  setName(name) { return this.fb.db.set(this.ref("meta/name"), String(name).slice(0, 48)); }
+
+  // GM prosi gracza o test: data = { key, label, diff, mod, hidden }.
+  requestTest(to, data) {
+    const m = this.members[to] || {};
+    return this.fb.db.set(this.fb.db.push(this.ref("requests")), { ...data, to, toName: m.char || m.player || "", by: this.uid, ts: this.fb.TS() });
+  }
+
+  // Gracz wykonał zleconą próbę (albo GM ją odwołał).
+  closeRequest(id, rollId) { return this.fb.db.update(this.ref("requests/" + id), { done: rollId || "cancel" }); }
+
+  sheetPath(uid) { return this.path + "/sheets/" + uid; }
+
+  // Odejście z kampanii na stałe (postać znika z drużyny). Zwykłe „Wyjdź” tylko się rozłącza.
   async leave() {
     const { db } = this.fb;
     if (this.isGM) {
@@ -199,6 +223,7 @@ export class Session extends EventTarget {
     const meRef = this.ref("presence/" + this.uid);
     await db.onDisconnect(meRef).cancel().catch(() => {});
     await db.remove(meRef).catch(() => {});
+    await db.remove(this.ref("sheets/" + this.uid)).catch(() => {});
     await db.remove(this.ref("members/" + this.uid)).catch(() => {});
     this.close();
   }

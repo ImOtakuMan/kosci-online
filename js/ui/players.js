@@ -40,8 +40,16 @@ export function playerCard(session, uid, m, variant, rollingUid) {
   return card;
 }
 
+// Akcje dostarczane przez app.js (np. otwarcie karty postaci).
+const actions = { openSheet: null };
+export function setPlayerActions(a) { Object.assign(actions, a); }
+
 function openPlayerMenu(session, uid, m, anchor) {
   const items = [];
+  const canSee = !m.noChar && (uid === session.uid || session.isGM);
+  if (canSee && actions.openSheet) {
+    items.push({ label: uid === session.uid ? "Moja karta postaci" : "Karta postaci (edycja, zlecanie testów)", onclick: () => actions.openSheet(uid) });
+  }
   if (session.isGM && uid !== session.uid) {
     items.push({
       label: "Przekaż status GM",
@@ -51,10 +59,10 @@ function openPlayerMenu(session, uid, m, anchor) {
       },
     });
     items.push({
-      label: "Usuń z lobby",
+      label: "Usuń z kampanii",
       danger: true,
       onclick: async () => {
-        if (!(await confirmBox("Usunąć " + m.player + " z lobby? Nie da się już wrócić tym linkiem.", "Usuń"))) return;
+        if (!(await confirmBox("Usunąć " + m.player + " z kampanii? Nie da się już wrócić tym zaproszeniem.", "Usuń"))) return;
         session.kick(uid).catch((e) => toast(e.message, "err"));
       },
     });

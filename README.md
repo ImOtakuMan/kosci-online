@@ -1,81 +1,114 @@
 # Stół do kości
 
-Wspólny stół do rzucania kośćmi online na sesje RPG (Warhammer Fantasy, D&D i inne).
-Gracze zakładają lobby, wybierają postać i portret, a Mistrz Gry rozpoczyna sesję przy wirtualnym stole.
+Wspólny stół do rzucania kośćmi online na sesje RPG (na start Warhammer Fantasy RPG 4. ed.).
+Gracze mają konta i postacie z interaktywną kartą. Mistrz Gry prowadzi kampanie, a testy z karty toczą się na wirtualnym stole.
 
 ## Jak grać
 
-1. Ktoś otwiera stronę i klika **Utwórz nowe lobby**. Kto zakłada lobby, zostaje Mistrzem Gry (GM).
-2. Reszta dołącza **kodem** (np. `KR4ST`) albo linkiem `?lobby=kod` (przycisk „Kopiuj zaproszenie”).
-3. Każdy wpisuje swoje imię, imię postaci, wybiera rasę, portret i zestaw kości, a potem klika „Jestem gotów”.
-4. GM klika **Rozpocznij sesję**. „Zakończ sesję” odsyła wszystkich z powrotem do lobby, a kronika rzutów zostaje.
+1. Każdy zakłada **konto: nick i hasło** (bez maila). Hasła nie da się odzyskać samemu: w razie potrzeby właściciel stołu resetuje je w konsoli Firebase.
+2. W **Twoich postaciach** tworzy się postacie (imię, rasa, portret) i wypełnia ich kartę. Postać można edytować i usuwać.
+3. **Utwórz kampanię** (nazwa): kto ją zakłada, zostaje Mistrzem Gry (GM). Pozostali dołączają **kodem** albo linkiem `?lobby=kod`.
+4. Przy dołączaniu wybiera się postać z biblioteki albo tworzy nową. Do kampanii trafia jej **kopia**: zmiany w kampanii nie ruszają biblioteki ani innych kampanii.
+   GM może prowadzić bez postaci.
+5. GM klika **Rozpocznij sesję**. „Zakończ sesję” odsyła wszystkich do lobby. Karty i kronika zostają, a na następnej sesji gra się tymi samymi postaciami.
 
-Po odświeżeniu strony albo utracie połączenia wraca się do tej samej sesji z tą samą postacią i rolą:
-przeglądarka ma stały, niewidoczny identyfikator (anonimowe logowanie Firebase).
+Kampanie, w których się gra, są na ekranie startowym („Wejdź”). „Wyjdź” tylko się rozłącza, a „Odejdź z kampanii” usuwa postać z drużyny.
+
+## Karta postaci
+
+- Układ według polskiej karty WFRP 4 ed.:
+  - Strona 1: dane postaci, cechy (początkowa, rozwinięcia, aktualna), szybkość, przeznaczenie, bohater, doświadczenie, umiejętności podstawowe i zaawansowane, talenty, ambicje, drużyna.
+  - Strona 2: broń, pancerz i punkty pancerza, wyposażenie, obciążenie, zamożność, żywotność, czary, grzech, psychologia, zepsucie.
+  - Logo ani grafik z oryginalnej karty nie kopiujemy.
+- Wartości liczone same: cechy aktualne, sumy umiejętności, chód i bieg, żywotność (BS + 2×BWt + BSW, Twardziel), obciążenie, suma PD.
+- Każde pole zapisuje się samo, pole po polu, więc GM i gracz mogą pisać jednocześnie.
+- Kartę otwiera przycisk „Karta postaci” albo kliknięcie portretu. Okno da się przesuwać, zmieniać jego rozmiar i zwijać na pasek u dołu.
+
+## Testy
+
+- Kliknięcie cechy albo umiejętności na własnej karcie otwiera okno testu:
+  - trudność od Bardzo łatwy (+60) do Ekstremalnie trudny (−30), domyślnie Wymagający (±0),
+  - dodatkowy modyfikator co 10,
+  - opcja testu ukrytego.
+- Wynik liczy się według zasad 4 ed.:
+  - sukces, gdy rzut ≤ wartość; 01–05 to zawsze sukces, 96–00 zawsze porażka,
+  - PS = dziesiątki wartości − dziesiątki rzutu,
+  - dublet (11, 22, … 00) to krytyczny sukces albo krytyczna porażka w każdym teście.
+- Kolory: zielony to sukces, czerwony porażka, złoty krytyczny sukces, ciemnoczerwony krytyczna porażka. Testowana cecha świeci chwilę na karcie.
+- Zwykły rzut k100 bez testu podświetla na chwilę cechy, przy których byłby sukcesem albo porażką. To tylko podpowiedź.
+- GM klika cechę na karcie gracza i **zleca test** z narzuconą trudnością. Gracz widzi prośbę nad stołem i rzuca przyciskiem „Rzuć”.
 
 ## Rzuty
 
-- Kliknięcie kości dodaje ją do przygotowywanego rzutu (licznik na kości), prawy przycisk odejmuje.
-  Pod kośćmi jest pula z przyciskami „−” i „✕”, modyfikator, przewaga i utrudnienie (k20) oraz próg sukcesu (np. 10k6 ≥ 4).
-- **Test procentowy WFRP**: wpisz wartość umiejętności i kliknij „Testuj k100”. Wynik pokazuje sukces lub porażkę i poziomy sukcesu (PS),
-  01–05 to zawsze sukces, 96–00 to zawsze porażka. Na stole k100 toczy się jako dwie k10: dziesiątki i jednostki.
-- Własny zapis: `3k6+2`, `1d20-1`, `k%`, `2k20kh1`, `2k20kl1`, `10k6>=4`, `2k6+1k8+3`.
+- Kliknięcie kości dodaje ją do rzutu, prawy przycisk odejmuje. Modyfikator zmienia się co 10. Próg sukcesu działa jak w `10k6>=4`.
+- Szybki test WFRP pod kośćmi: wpisz wartość i rzuć k100.
+- Własny zapis: `3k6+2`, `1d20-1`, `k%`, `10k6>=4`, `2k6+1k8+3`.
 
 Tryby rzutu:
 
 | Tryb | Kto widzi wynik | Jak to działa |
 |---|---|---|
-| Publiczny | wszyscy | rzucający losuje i zapisuje wynik w `rolls/` |
-| Ukryty (gracze) | tylko GM | gracz zapisuje w `rolls/` same rozmiary kości; wynik losuje przeglądarka GM i zapisuje w `gmResults/`, które reguły bazy pokazują tylko GM. Gracz i reszta stołu widzą „?”. Gdy GM jest offline, rzut czeka na rozstrzygnięcie |
-| Prywatny (GM) | tylko GM | zapis w `gmPrivate/`, inni nie dostają nawet informacji o rzucie |
+| Publiczny | wszyscy | Rzucający losuje i zapisuje wynik w `rolls/`. |
+| Ukryty (gracze) | tylko GM | W `rolls/` są tylko rozmiary kości i „Ukryty test”. Wynik losuje przeglądarka GM (`gmResults/`). Nazwę testu, wartość i modyfikatory widzi tylko GM (`gmDetails/`). |
+| Prywatny (GM) | tylko GM | Zapis w `gmPrivate/`. Inni nie wiedzą nawet, że był rzut. |
 
-Animacja zależy tylko od ziarna, nie od wyniku, więc z ruchu kości nie da się odczytać ukrytego wyniku.
-
-Stół pokazuje jeden rzut naraz: nowy rzut czyści stół, a rzuty, które przyjdą w trakcie animacji, czekają w kolejce.
+Kronika z prawej jest krótka: postać, test, PS, wynik. Pełne szczegóły (wartość, trudność, modyfikator, kości, PS, czas) są pod przyciskiem **?**.
 
 ## Mistrz Gry
 
-- Korona przy portrecie. Kliknięcie portretu innego gracza: **Przekaż status GM** albo **Usuń z lobby**.
-- Chwilowe rozłączenie nie zabiera roli. Gdy GM jest offline dłużej niż 2 minuty, inni gracze mogą **przejąć rolę**.
-- Gdy GM opuści lobby, rola przechodzi na kolejnego gracza (najpierw online, potem najdłużej obecnego).
-- Statusy: zielona kropka = online, żółta = łączy się ponownie (do 60 s), szara = offline.
+- Widzi i edytuje karty wszystkich postaci w kampanii (cechy, ekwipunek, PD…).
+- Wybiera **wygląd stołu**: Karczemne sukno, Kometa Sigmara, Młot Sigmara, Karak, Athel Loren albo Gwiazda Chaosu. Wszyscy widzą ten sam stół.
+- Kliknięcie portretu innego gracza daje: kartę postaci, **Przekaż status GM** (także w trakcie sesji) i **Usuń z kampanii**.
+- Gdy GM jest offline dłużej niż 2 minuty, inni gracze mogą przejąć rolę.
 
-## Portrety
+## Baza danych
 
-Lista ras i portretów jest w `js/portraits.js`, a obrazy w `portraits/` (wygenerowane w ChatGPT, arkusz po 4 na rasę). Wpis bez `src` rysuje się jako szkic zastępczy z kodu.
-Żeby dodać portret, wrzuć plik do `portraits/` i dopisz wpis, np.:
-
-```js
-{ id: "dwarf-m1", sex: "m", src: "portraits/dwarf-m1.jpg" }
+```
+users/{uid}/profile            nick, skórka kości
+users/{uid}/campaigns/{kod}    skróty do kampanii gracza
+characters/{uid}/{id}          biblioteka postaci (name, race, portrait, system, data)
+lobbies/{kod}/meta             gm, state, name, table, system
+lobbies/{kod}/members/{uid}    gracz w kampanii, charId
+lobbies/{kod}/sheets/{uid}     kopia postaci w kampanii (czyta i pisze właściciel i GM)
+lobbies/{kod}/requests/{id}    testy zlecone przez GM
+lobbies/{kod}/rolls, gmResults, gmDetails, gmPrivate, presence, kicked
 ```
 
-Nowa rasa to nowy obiekt w tablicy `RACES` (interfejs zbuduje zakładkę sam). Format: 3:4, np. 480×640 px, WebP lub PNG,
-szkic ołówkiem lub tuszem, przygaszone kolory, jak ilustracja ze starego podręcznika.
+Uprawnienia pilnują reguły w `database.rules.json` (po stronie serwera), nie kod strony.
 
-## Skórki kości
+## Inne systemy RPG
 
-Zestawy są w `js/skins.js` (kolory i wzór: runy, słoje, pęknięcia...). Nowa skórka to nowy wpis w `SKINS`.
-Skórki to wyłącznie wygląd: nie mają dostępu do losowania.
+Zasady systemu są w `js/systems/`:
+- `wfrp4.js`: cechy, umiejętności, trudności, wynik testu i wartości liczone,
+- `index.js`: rejestr systemów.
+
+Nowy system to nowy moduł z tymi samymi funkcjami (`blank`, `normalize`, `derived`, `testable`, `resolve`) i własna karta w `js/ui/`.
+
+## Portrety i skórki
+
+- Rasy i portrety: `js/portraits.js`, obrazy w `portraits/` (3:4, szkic w przygaszonych kolorach).
+- Skórki kości: `js/skins.js`.
+- Stoły: `js/tables.js` (rysowane w kodzie).
 
 ## Budowa
 
 | Plik | Za co odpowiada |
 |---|---|
-| `js/firebase.js` | start Firebase, anonimowe logowanie |
-| `js/session.js` | lobby, członkowie, obecność, rola GM, start i koniec sesji |
-| `js/rolls.js` | wysyłanie i odbiór rzutów, rozstrzyganie ukrytych przez GM |
-| `js/dice.js` | zapis rzutu, losowanie, test WFRP, symulacja toczenia, rysowanie kości |
-| `js/table.js` | stół (canvas), kolejka rzutów |
-| `js/skins.js`, `js/portraits.js` | personalizacja |
-| `js/ui/*` | widoki: postać, karty graczy, tacka z kośćmi, kronika, panel skórek |
+| `js/firebase.js`, `js/account.js` | start Firebase, konta (nick zamieniany na techniczny adres, hasło) |
+| `js/characters.js` | biblioteka postaci i zapis karty pole po polu |
+| `js/session.js` | kampania, członkowie, obecność, rola GM, sesja, zlecone testy |
+| `js/rolls.js` | wysyłanie i odbiór rzutów, ukryte wyniki i szczegóły dla GM |
+| `js/dice.js` | zapis rzutu, losowanie, symulacja toczenia, rysowanie kości |
+| `js/table.js`, `js/tables.js` | stół (canvas) i jego wyglądy |
+| `js/systems/*` | zasady systemów RPG |
+| `js/ui/sheet.js`, `js/ui/window.js`, `js/ui/test-dialog.js` | karta postaci, okna pływające, okno testu |
+| pozostałe `js/ui/*` | postać, karty graczy, tacka z kośćmi, kronika, skórki |
 | `js/app.js` | przełączanie widoków i łączenie modułów |
-| `database.rules.json` | reguły bazy: uprawnienia GM, ukrywanie wyników |
 
 ## Firebase
 
-Projekt `kosci-online` (plan Spark, darmowy). Wymaga włączonego **Authentication → Anonymous**.
-Reguły z `database.rules.json` wkleja się w konsoli: Realtime Database → Reguły → Opublikuj.
-Konfiguracja aplikacji jest w `js/firebase-config.js` (dane jawne, dostęp chronią reguły).
-
-Lokalnie strona musi być serwowana przez HTTP (moduły JS nie działają z `file://`).
-Hosting: GitHub Pages z gałęzi `main`.
+- Projekt `kosci-online` (plan Spark, darmowy). Musi być włączone **Authentication → Email/Password**.
+- Reguły z `database.rules.json` wkleja się w konsoli: Realtime Database → Reguły → Opublikuj.
+- Konfiguracja aplikacji jest w `js/firebase-config.js`. To dane jawne, a dostępu pilnują reguły.
+- Lokalnie stronę trzeba serwować przez HTTP, bo moduły JS nie działają z `file://`.
+- Hosting: GitHub Pages z gałęzi `main`.
