@@ -6,11 +6,11 @@ export const TABLES = [
   { id: "felt", name: "Karczemne sukno", desc: "Zielone sukno z wytartym kręgiem", colors: ["#2e5a3b", "#21452d", "#0f2417"], ink: "rgba(230,200,140,0.07)", emblem: "compass" },
   { id: "comet", name: "Kometa Sigmara", desc: "Szkarłat Imperium i dwuogoniasta kometa", colors: ["#5c2020", "#441616", "#1e0909"], ink: "rgba(240,200,110,0.10)", emblem: "comet" },
   { id: "hammer", name: "Młot Sigmara", desc: "Granat i złoty młot Ghal Maraz", colors: ["#25344f", "#1a263c", "#0a1020"], ink: "rgba(235,200,120,0.10)", emblem: "hammer" },
-  { id: "dwarf", name: "Karak", desc: "Kamień krasnoludzkiej twierdzy, kowadło i runy", colors: ["#4b4842", "#38352f", "#1a1815"], ink: "rgba(230,190,120,0.10)", emblem: "anvil" },
-  { id: "loren", name: "Athel Loren", desc: "Mech leśnych elfów i krąg liści", colors: ["#33492a", "#263a1f", "#0f1a0c"], ink: "rgba(210,230,160,0.09)", emblem: "leaves" },
+  { id: "dwarf", name: "Karak", desc: "Kamień krasnoludzkiej twierdzy, kowadło i runy", colors: ["#4b4842", "#38352f", "#1a1815"], ink: "rgba(230,190,120,0.10)", emblem: "anvil", emblemAlpha: 0.26 },
+  { id: "loren", name: "Athel Loren", desc: "Mech leśnych elfów i krąg liści", colors: ["#33492a", "#263a1f", "#0f1a0c"], ink: "rgba(210,230,160,0.09)", emblem: "leaves", emblemColor: "#9cc070" },
   { id: "leather", name: "Skórzana mata", desc: "Wytarta skóra na kości, jak w karczmie", colors: ["#5a2c1c", "#3f1e13", "#1a0b06"], ink: "rgba(230,190,120,0.10)", emblem: "compass", texture: "assets/stol/skora.jpg", tile: 0.9 },
   { id: "oak", name: "Dębowy blat", desc: "Stary, porysowany stół z ciemnego dębu", colors: ["#4a2f1b", "#36210f", "#160c05"], ink: "rgba(240,200,130,0.10)", emblem: "compass", texture: "assets/stol/drewno.jpg", tile: 1.1 },
-  { id: "chaos", name: "Gwiazda Chaosu", desc: "Czerń, krew i ośmioramienna gwiazda", colors: ["#2b1a2e", "#1c1020", "#08040a"], ink: "rgba(200,60,50,0.16)", emblem: "chaos" },
+  { id: "chaos", name: "Gwiazda Chaosu", desc: "Czerń, krew i ośmioramienna gwiazda", colors: ["#2b1a2e", "#1c1020", "#08040a"], ink: "rgba(200,60,50,0.16)", emblem: "chaos", emblemColor: "#b3241a", emblemAlpha: 0.38 },
 ];
 
 export function tableById(id) {
@@ -18,30 +18,91 @@ export function tableById(id) {
 }
 
 // Tekstury stołów (osobne pliki w assets/stol/): wczytywane raz, potem stół rysuje się od nowa.
-const textures = new Map(); // src → { img, ready, waiting: [] }
-export function textureReady(theme) {
-  const e = theme && theme.texture && textures.get(theme.texture);
-  return !theme || !theme.texture || !!(e && e.ready);
+// Znaki na środku stołu: obrazy z assets/stol/znaki/ (gdy się nie wczytają, rysujemy je w kodzie).
+const EMBLEM_SRC = {
+  compass: "assets/stol/znaki/kompas.png",
+  comet: "assets/stol/znaki/kometa.png",
+  hammer: "assets/stol/znaki/mlot.png",
+  anvil: "assets/stol/znaki/kowadlo.png",
+  leaves: "assets/stol/znaki/liscie.png",
+  chaos: "assets/stol/znaki/gwiazda.png",
+};
+const textures = new Map(); // src → { img, ready, failed, waiting: [] }
+function sources(theme) {
+  return theme ? [theme.texture, EMBLEM_SRC[theme.emblem]].filter(Boolean) : [];
 }
-export function loadTexture(theme, cb) {
-  if (!theme || !theme.texture) return;
-  let e = textures.get(theme.texture);
+export function textureReady(theme) {
+  return sources(theme).every((s) => textures.get(s) && textures.get(s).ready);
+}
+function loadOne(src, cb) {
+  let e = textures.get(src);
   if (!e) {
-    e = { img: new Image(), ready: false, waiting: [] };
-    textures.set(theme.texture, e);
-    e.img.onload = () => { e.ready = true; e.waiting.splice(0).forEach((f) => f()); };
-    e.img.onerror = () => { e.waiting.length = 0; };
-    e.img.src = theme.texture;
+    e = { img: new Image(), ready: false, failed: false, waiting: [] };
+    textures.set(src, e);
+    const done = () => { e.ready = true; e.waiting.splice(0).forEach((f) => f()); };
+    e.img.onload = done;
+    e.img.onerror = () => { e.failed = true; done(); };
+    e.img.src = src;
   }
   if (e.ready) cb();
   else e.waiting.push(cb);
+}
+export function loadTexture(theme, cb) {
+  const list = sources(theme);
+  let left = list.length;
+  if (!left) return;
+  list.forEach((s) => loadOne(s, () => { if (--left === 0) cb(); }));
+}
+function readyImg(src) {
+  const e = src && textures.get(src);
+  return e && e.ready && !e.failed ? e.img : null;
+}
+
+// Znak stołu: obraz (zabarwiony kolorem stołu, półprzezroczysty) albo rysunek w kodzie.
+const tinted = new Map();
+function drawEmblem(g, w, h, t, dpr) {
+  const R = Math.min(w, h) * 0.3;
+  const img = readyImg(EMBLEM_SRC[t.emblem]);
+  g.save();
+  g.translate(w / 2, h / 2);
+  if (img) {
+    const key = t.emblem + "|" + (t.emblemColor || "");
+    let src = tinted.get(key);
+    if (!src) {
+      src = img;
+      if (t.emblemColor) {
+        const c = document.createElement("canvas");
+        c.width = img.naturalWidth; c.height = img.naturalHeight;
+        const cg = c.getContext("2d");
+        cg.drawImage(img, 0, 0);
+        cg.globalCompositeOperation = "source-atop";
+        cg.globalAlpha = 0.65;
+        cg.fillStyle = t.emblemColor;
+        cg.fillRect(0, 0, c.width, c.height);
+        src = c;
+      }
+      tinted.set(key, src);
+    }
+    const s = (R * 2.25) / Math.max(src.width, src.height);
+    g.globalAlpha = t.emblemAlpha ?? 0.3;
+    g.drawImage(src, -src.width * s / 2, -src.height * s / 2, src.width * s, src.height * s);
+  } else {
+    g.strokeStyle = t.ink;
+    g.fillStyle = t.ink;
+    g.lineWidth = 2 * dpr;
+    g.lineJoin = "round";
+    g.lineCap = "round";
+    ring(g, R);
+    (EMBLEMS[t.emblem] || EMBLEMS.compass)(g, R * 0.9, dpr);
+  }
+  g.restore();
 }
 
 // Rysuje całe tło stołu (sukno, ziarno, znak) na płótnie w × h.
 export function paintTable(g, w, h, theme, dpr = 1) {
   const t = theme || TABLES[0];
-  const tex = t.texture && textures.get(t.texture);
-  if (tex && tex.ready) { paintTextured(g, w, h, t, tex.img, dpr); return; }
+  const texImg = readyImg(t.texture);
+  if (texImg) { paintTextured(g, w, h, t, texImg, dpr); return; }
   const grad = g.createRadialGradient(w * 0.5, h * 0.45, h * 0.1, w * 0.5, h * 0.5, Math.max(w, h) * 0.75);
   grad.addColorStop(0, t.colors[0]);
   grad.addColorStop(0.6, t.colors[1]);
@@ -58,17 +119,7 @@ export function paintTable(g, w, h, theme, dpr = 1) {
     d[i] += n; d[i + 1] += n; d[i + 2] += n;
   }
   g.putImageData(img, 0, 0);
-  g.save();
-  g.translate(w / 2, h / 2);
-  const R = Math.min(w, h) * 0.3;
-  g.strokeStyle = t.ink;
-  g.fillStyle = t.ink;
-  g.lineWidth = 2 * dpr;
-  g.lineJoin = "round";
-  g.lineCap = "round";
-  ring(g, R);
-  (EMBLEMS[t.emblem] || EMBLEMS.compass)(g, R * 0.9, dpr);
-  g.restore();
+  drawEmblem(g, w, h, t, dpr);
 }
 
 // Stół z tekstury: kafelki obrazu, przyciemnione brzegi i delikatny znak na środku.
@@ -85,17 +136,7 @@ function paintTextured(g, w, h, t, img, dpr) {
   v.addColorStop(1, "rgba(0,0,0,0.62)");
   g.fillStyle = v;
   g.fillRect(0, 0, w, h);
-  g.save();
-  g.translate(w / 2, h / 2);
-  const R = Math.min(w, h) * 0.3;
-  g.strokeStyle = t.ink;
-  g.fillStyle = t.ink;
-  g.lineWidth = 2 * dpr;
-  g.lineJoin = "round";
-  g.lineCap = "round";
-  ring(g, R);
-  (EMBLEMS[t.emblem] || EMBLEMS.compass)(g, R * 0.9, dpr);
-  g.restore();
+  drawEmblem(g, w, h, t, dpr);
 }
 
 function ring(g, R) {

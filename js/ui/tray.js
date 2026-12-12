@@ -18,11 +18,16 @@ export function dieSVG(sides, skin, text) {
     ? "M12 8h40a4 4 0 0 1 4 4v40a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4V12a4 4 0 0 1 4-4z"
     : "M" + pts.map(([x, y]) => (32 + x * 25).toFixed(1) + " " + (33 + y * 25).toFixed(1)).join("L") + "Z";
   const ink = skin.ink;
+  // skórki z mieszanymi kolorami: dodatkowa warstwa po skosie
+  const mix = skin.mix && skin.mix.length
+    ? `<linearGradient id="${gid}m" x1="0" y1="0" x2="1" y2="1">` + skin.mix.map((c, i) => `<stop offset="${skin.mix.length === 1 ? 0.5 : (i / (skin.mix.length - 1)).toFixed(2)}" stop-color="${c}"/>`).join("") + `</linearGradient>`
+    : "";
   svg.innerHTML =
     `<defs><radialGradient id="${gid}" cx="35%" cy="30%" r="80%">` +
     `<stop offset="0" stop-color="${skin.fill[0]}"/><stop offset=".55" stop-color="${skin.fill[1]}"/><stop offset="1" stop-color="${skin.fill[2]}"/>` +
-    `</radialGradient></defs>` +
+    `</radialGradient>${mix}</defs>` +
     `<path d="${d}" fill="url(#${gid})" stroke="${skin.edge}" stroke-width="2.4" stroke-linejoin="round"/>` +
+    (mix ? `<path d="${d}" fill="url(#${gid}m)" opacity=".8"/>` : "") +
     `<text x="32" y="${sides === 4 ? 41 : sides === 10 || sides === 100 ? 33 : 37}" text-anchor="middle" dominant-baseline="middle" ` +
     `font-family="Cinzel, Georgia, serif" font-weight="700" font-size="${String(text).length > 2 ? 14 : 18}" fill="${ink}" ` +
     `stroke="${skin.inkHalo}" stroke-width="2" paint-order="stroke">${text}</text>`;
