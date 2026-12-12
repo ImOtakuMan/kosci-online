@@ -1,5 +1,5 @@
 // Tacka z kośćmi: graficzne kości, pula przygotowywanego rzutu z licznikami,
-// modyfikator, przewaga/utrudnienie, próg sukcesu, tryb rzutu i test procentowy WFRP.
+// modyfikator (co 10), próg sukcesu, tryb rzutu i szybki test procentowy WFRP.
 
 import { h } from "./dom.js";
 import { DICE_TYPES, shapePoints, parseExpr, formatExpr } from "../dice.js";
@@ -32,18 +32,17 @@ export function dieSVG(sides, skin, text) {
 // opts: { skin(): id, isGM(): bool, onRoll(expr, mode, extra) → Promise }
 export function createTray(root, opts) {
   const pool = Object.fromEntries(DICE_TYPES.map((s) => [s, 0]));
-  const st = { mod: 0, adv: "", target: "", mode: "public" };
+  const st = { mod: 0, target: "", mode: "public" };
 
   const diceRow = h("div", { class: "dice-row" });
   const poolRow = h("div", { class: "pool" });
   const rollBtn = h("button", { type: "button", class: "btn primary roll-btn" });
   const modOut = h("output");
   const modeSeg = h("div", { class: "seg mode-seg", role: "group", "aria-label": "Tryb rzutu" });
-  const advSeg = h("div", { class: "seg", role: "group", "aria-label": "Przewaga" });
   const targetSel = h("select", {},
     h("option", { value: "" }, "—"), ...[2, 3, 4, 5, 6].map((n) => h("option", { value: String(n) }, n + "+")));
   const skillIn = h("input", { type: "number", min: "1", max: "100", placeholder: "45", class: "skill-in", "aria-label": "Wartość umiejętności" });
-  const exprIn = h("input", { autocomplete: "off", spellcheck: "false", placeholder: "Własny rzut: 2k6+1k8+3, 2k20kh1, 10k6>=4" });
+  const exprIn = h("input", { autocomplete: "off", spellcheck: "false", placeholder: "Własny rzut: 2k6+1k8+3, 10k6>=4, k%" });
   const error = h("p", { class: "error", hidden: true });
 
   const buttons = {};
@@ -74,8 +73,7 @@ export function createTray(root, opts) {
     const parts = [];
     for (const s of DICE_TYPES) {
       if (!pool[s]) continue;
-      if (s === 20 && st.adv && pool[20] === 1) parts.push("2k20" + st.adv + "1");
-      else parts.push(pool[s] + "k" + s);
+      parts.push(pool[s] + "k" + s);
     }
     if (!parts.length) return "";
     let e = parts.join("+");
@@ -105,10 +103,6 @@ export function createTray(root, opts) {
     modeSeg.replaceChildren(...modes.map(([m, label, tip]) => h("button", {
       type: "button", class: (st.mode === m ? "on " : "") + m, title: tip,
       onclick: () => { st.mode = m; render(); },
-    }, label)));
-    advSeg.replaceChildren(...[["kh", "Przewaga", "k20: rzuć dwie, weź wyższą"], ["kl", "Utrudnienie", "k20: rzuć dwie, weź niższą"]].map(([v, label, tip]) => h("button", {
-      type: "button", class: st.adv === v ? "on" : "", title: tip,
-      onclick: () => { st.adv = st.adv === v ? "" : v; render(); },
     }, label)));
     targetSel.value = st.target;
 
@@ -151,9 +145,10 @@ export function createTray(root, opts) {
   const wfrpForm = h("form", { class: "wfrp", onsubmit: (e) => {
     e.preventDefault();
     const skill = Math.round(Number(skillIn.value));
-    if (!(skill >= 1 && skill <= 100)) { showError("Wpisz wartość umiejętności od 1 do 100."); skillIn.focus(); return; }
+    if (!(skill >= 1 && skill <= 150)) { showError("Wpisz wartość umiejętności od 1 do 150."); skillIn.focus(); return; }
     localStorage.setItem("kosci.skill", String(skill));
-    doRoll("1k100", { skill });
+    const target = Math.max(0, skill + st.mod);
+    doRoll("1k100", { test: { label: "Szybki test", base: skill, mod: st.mod, target } });
   } },
     h("span", { class: "wfrp-title", text: "Test procentowy" }),
     h("label", {}, "Umiejętność", skillIn),
@@ -171,17 +166,16 @@ export function createTray(root, opts) {
       poolRow,
       h("div", { class: "stepper", "aria-label": "Modyfikator" },
         h("span", { text: "Mod" }),
-        h("button", { type: "button", onclick: () => { st.mod = Math.max(-30, st.mod - 1); render(); } }, "−"),
+        h("button", { type: "button", onclick: () => { st.mod = Math.max(-60, st.mod - 10); render(); } }, "−"),
         modOut,
-        h("button", { type: "button", onclick: () => { st.mod = Math.min(30, st.mod + 1); render(); } }, "+")),
+        h("button", { type: "button", onclick: () => { st.mod = Math.min(60, st.mod + 10); render(); } }, "+")),
       h("button", { type: "button", class: "btn small ghost", onclick: () => {
         for (const s of DICE_TYPES) pool[s] = 0;
-        Object.assign(st, { mod: 0, adv: "", target: "" });
+        Object.assign(st, { mod: 0, target: "" });
         render();
       } }, "Wyczyść")),
     h("div", { class: "options" },
       modeSeg,
-      advSeg,
       h("label", { class: "target" }, "Sukces od", targetSel),
       rollBtn),
     h("div", { class: "tray-bottom" }, wfrpForm, exprForm),

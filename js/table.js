@@ -5,6 +5,7 @@
 import { TABLE_W, TABLE_H, simulate, drawDie, visualDice, flickLabel } from "./dice.js";
 import { skinById } from "./skins.js";
 import { clack } from "./sound.js";
+import { paintTable, tableById } from "./tables.js";
 
 const FRAME_MS = 1000 / 60;
 const GAP_MS = 350; // przerwa między rzutami z kolejki
@@ -24,18 +25,26 @@ export class Table {
     this.resize();
   }
 
-  resize() {
+  resize(force = false) {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const w = Math.max(1, Math.round(this.canvas.clientWidth * dpr));
     const h = Math.max(1, Math.round(this.canvas.clientHeight * dpr));
+    if (!force && this.felt && this.canvas.width === w && this.canvas.height === h) return;
     if (this.canvas.width !== w || this.canvas.height !== h) {
       this.canvas.width = w;
       this.canvas.height = h;
     }
     const scale = Math.min(w / TABLE_W, h / TABLE_H);
     this.view = { scale, ox: (w - TABLE_W * scale) / 2, oy: (h - TABLE_H * scale) / 2, dpr };
-    this.felt = this.opts.felt === false ? null : makeFelt(w, h, dpr);
+    this.felt = this.opts.felt === false ? null : makeFelt(w, h, dpr, tableById(this.theme));
     this.requestDraw();
+  }
+
+  // Zmienia wygląd stołu (id z tables.js).
+  setTheme(id) {
+    if (id === this.theme) return;
+    this.theme = id;
+    this.resize(true);
   }
 
   // Dodaje rzut. animate=false: od razu leży (np. ostatni rzut po wejściu do pokoju).
@@ -193,46 +202,10 @@ export class Table {
   }
 }
 
-function makeFelt(w, h, dpr) {
+function makeFelt(w, h, dpr, theme) {
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;
-  const g = c.getContext("2d");
-  const grad = g.createRadialGradient(w * 0.5, h * 0.45, h * 0.1, w * 0.5, h * 0.5, Math.max(w, h) * 0.75);
-  grad.addColorStop(0, "#2e5a3b");
-  grad.addColorStop(0.6, "#21452d");
-  grad.addColorStop(1, "#0f2417");
-  g.fillStyle = grad;
-  g.fillRect(0, 0, w, h);
-  const img = g.getImageData(0, 0, w, h);
-  const d = img.data;
-  let seed = 12345;
-  for (let i = 0; i < d.length; i += 4) {
-    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
-    const n = ((seed >> 16) % 17) - 8;
-    d[i] += n; d[i + 1] += n; d[i + 2] += n;
-  }
-  g.putImageData(img, 0, 0);
-  // wytarty krąg i heksagram na środku sukna
-  g.save();
-  g.translate(w / 2, h / 2);
-  g.strokeStyle = "rgba(230,200,140,0.06)";
-  g.lineWidth = 2 * dpr;
-  const R = Math.min(w, h) * 0.28;
-  g.beginPath();
-  g.arc(0, 0, R, 0, Math.PI * 2);
-  g.arc(0, 0, R * 1.06, 0, Math.PI * 2);
-  g.stroke();
-  for (const off of [0, Math.PI / 3]) {
-    g.beginPath();
-    for (let i = 0; i < 3; i++) {
-      const a = -Math.PI / 2 + off + (i * 2 * Math.PI) / 3;
-      const x = Math.cos(a) * R * 0.95, y = Math.sin(a) * R * 0.95;
-      i ? g.lineTo(x, y) : g.moveTo(x, y);
-    }
-    g.closePath();
-    g.stroke();
-  }
-  g.restore();
+  paintTable(c.getContext("2d"), w, h, theme, dpr);
   return c;
 }

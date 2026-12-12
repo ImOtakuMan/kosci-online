@@ -1,4 +1,5 @@
 // Kości: zapis rzutu, losowanie, symulacja toczenia i rysowanie.
+import { resolve as resolveWfrp } from "./systems/wfrp4.js";
 // Symulacja używa tylko dodawania, mnożenia i sqrt, więc w każdej przeglądarce
 // z tym samym ziarnem daje ten sam przebieg. Nie zależy od wyników: ukryty rzut
 // toczy się identycznie u GM i u graczy, a z ruchu kości nie da się odczytać wyniku.
@@ -128,12 +129,7 @@ export function rollValues(parsed) {
 // Test WFRP (k100 przeciw umiejętności): sukces, poziomy sukcesu (PS),
 // automatyczny sukces 01–05 i porażka 96–00, dublet jako możliwy krytyk/pech.
 export function wfrpTest(value, skill) {
-  let success = value <= skill;
-  if (value <= 5) success = true;
-  if (value >= 96) success = false;
-  const sl = Math.floor(skill / 10) - Math.floor(value / 10);
-  const double = value < 100 && value % 11 === 0;
-  return { success, sl: success ? Math.max(0, sl) : Math.min(0, sl), double };
+  return resolveWfrp(value, skill);
 }
 
 // ---------- kości widoczne na stole ----------
@@ -482,5 +478,23 @@ export function sanitizeRoll(raw, id) {
     total: num(raw.total),
     seed: Number(raw.seed) >>> 0,
     ts: num(raw.ts) || Date.now(),
+    test: sanitizeTest(raw.test),
+  };
+}
+
+// Opis testu z karty postaci: co testowano, wartość bazowa, trudność, modyfikator i cel.
+export function sanitizeTest(t) {
+  if (!t || typeof t !== "object") return null;
+  const str = (v, n) => String(v || "").slice(0, n);
+  const n = (v) => (Number.isFinite(Number(v)) ? Math.round(Number(v)) : 0);
+  return {
+    secret: !!t.secret,
+    label: str(t.label, 60),
+    key: str(t.key, 40),
+    base: n(t.base),
+    diff: str(t.diff, 24),
+    mod: n(t.mod),
+    target: n(t.target),
+    req: str(t.req, 40),
   };
 }
