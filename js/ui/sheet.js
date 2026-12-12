@@ -279,11 +279,14 @@ export function createSheet(opts) {
   }
 
   // Zwykły rzut k100: pokazuje, przy których cechach wynik byłby sukcesem, a przy których porażką.
-  function hint(value, ms = 6000) {
-    for (const [k] of W.CHARS) {
-      const r = W.resolve(value, W.charValue(rec.data, k));
-      root.querySelectorAll('[data-test="ch:' + k + '"]').forEach((el) => flash(el, r.success ? "hint-ok" : "hint-bad", ms));
-    }
+  // Zwykły rzut k100: każda wartość na karcie (cechy i umiejętności) świeci tak, jakby to był
+  // test przeciw niej: zielono sukces, czerwono porażka, złoto i ciemnoczerwono przy dublecie.
+  function hint(value, ms = 7000) {
+    root.querySelectorAll("[data-test]").forEach((el) => {
+      const t = W.testable(rec.data, el.dataset.test);
+      if (!t || !(t.value > 0)) return;
+      flash(el, W.resolve(value, t.value).outcome, ms);
+    });
   }
 
   function flash(el, cls, ms) {

@@ -658,7 +658,7 @@ function showBanner(roll) {
   b.style.animation = "";
 }
 
-// Po rzucie: podświetl testowaną cechę na otwartej karcie (u rzucającego i u GM).
+// Zwykły k100 bez testu: każda wartość na karcie rzucającego świeci tak, jakby to był test przeciw niej.
 // Zwykły k100 bez testu: pokaż na własnej karcie, przy których cechach byłby sukcesem.
 function highlightFor(roll) {
   if (!known(roll)) return;
@@ -666,7 +666,7 @@ function highlightFor(roll) {
   if (!v || !v.sheet) return;
   const t = testResult(roll);
   if (t && roll.test && roll.test.key) v.sheet.highlight(roll.test.key, t.outcome);
-  else if (!roll.skill && roll.uid === session.uid && roll.dice.length === 1 && roll.dice[0].s === 100) v.sheet.hint(roll.dice[0].v);
+  else if (!roll.skill && roll.dice.length === 1 && roll.dice[0].s === 100) v.sheet.hint(roll.dice[0].v);
 }
 
 let staleTimer = 0;
