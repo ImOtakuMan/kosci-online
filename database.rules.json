@@ -188,6 +188,16 @@
           "u": { "$uid": { ".validate": "newData.val() == true" } },
           "$other": { ".validate": false }
         },
+        "ambient": {
+          ".read": "auth != null && root.child('lobbies').child($code).child('members').child(auth.uid).exists()",
+          ".write": "auth != null && root.child('lobbies').child($code).child('meta/gm').val() == auth.uid",
+          "$slot": {
+            ".validate": "($slot == 'a' || $slot == 'b') && newData.hasChildren(['id', 'vol']) && newData.child('id').isString() && newData.child('id').val().length <= 24 && newData.child('vol').isNumber() && newData.child('vol').val() >= 0 && newData.child('vol').val() <= 1",
+            "id": { ".validate": true },
+            "vol": { ".validate": true },
+            "$other": { ".validate": false }
+          }
+        },
         "astro": {
           ".read": "auth != null && root.child('lobbies').child($code).child('members').child(auth.uid).exists()",
           ".write": "auth != null && root.child('lobbies').child($code).child('meta/gm').val() == auth.uid",
