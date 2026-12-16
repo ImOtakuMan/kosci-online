@@ -1,0 +1,18 @@
+# Źródła nastrojów dźwiękowych
+
+Wszystkie nagrania pochodzą z Freesound (freesound.org) i mają licencję Creative Commons 0 (domena publiczna), sprawdzoną na stronie każdego dźwięku 17.12.2026. Pliki to podglądy MP3 128 kb/s, bez zmian. Pętlę bez szwu robi strona (`js/ambient.js`), nagrania nie są przycinane.
+
+| Plik | Tytuł na Freesound | Autor | Numer |
+|---|---|---|---|
+| karczma.mp3 | Tavern_Ambience_Inside_Laughter.WAV | ivolipa | 326313 |
+| ognisko.mp3 | Campfire 01 | HECKFRICKER | 729395 |
+| deszcz.mp3 | Rain light 2 (rural) | jmbphilmes | 200273 |
+| burza.mp3 | Rain and Thunder 4 | FlatHill | 237729 |
+| noc.mp3 | AMBIENCE NIGHT FIELD CRICKET 01.wav | sengjinn | 175020 |
+| wioska.mp3 | medieval_village_atmosphere.wav | ramonmineiro | 578072 |
+| dzwon.mp3 | Church bell.wav | Audeption | 425172 |
+| lochy.mp3 | Water Dripping in Cave.wav | Sclolex | 177958 |
+| wiatr.mp3 | Halloween - Graveyard At Night Howling Wind | mistersherlock | 159509 |
+| groza.mp3 | terror ambience.mp3 | burning-mir | 155142 |
+
+Nowy nastrój: plik `<id>.mp3` w tym folderze i wpis w `AMBIENCES` w `js/ambient.js`.

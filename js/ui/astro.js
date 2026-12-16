@@ -64,12 +64,14 @@ export function openAstro(fb, session) {
   }
 
   // Losowanie: wynik zapisuje się od razu, a wszyscy przy stole oglądają koło zodiaku.
+  // Okno się zamyka, żeby Mistrz Gry też widział koło; wynik pokaże stół.
   async function drawSign() {
     if (rolling) return;
+    if (cur && cur.how === "los" && Date.now() - cur.ts < WHEEL_MS) { toast("Koło zodiaku jeszcze się obraca."); return; }
     rolling = true;
     rollBtn.disabled = true;
     await choose(d20(), "los");
-    setTimeout(() => { rolling = false; rollBtn.disabled = false; }, WHEEL_MS);
+    win.close();
   }
 
   function renderCur(rec, shuffling = false) {

@@ -29,6 +29,7 @@ export class Session extends EventTarget {
     this.requests = {};
     this.locks = {}; // { all: true, u: { uid: true } } — blokady rzutów od GM
     this.star = null; // aktywny znak gwiezdny { n, ts, how }
+    this.ambient = null; // nastroje dźwiękowe { a: { id, vol }, b: { id, vol } }
     this.connected = false;
     this.loaded = { meta: false, members: false };
     this.unsubs = [];
@@ -118,6 +119,7 @@ export class Session extends EventTarget {
     on("presence", (s) => { this.presence = s.val() || {}; this.emit("change"); });
     on("locks", (s) => { this.locks = s.val() || {}; this.emit("change"); });
     on("astro/cur", (s) => { this.star = s.val(); this.emit("star", this.star); });
+    on("ambient", (s) => { this.ambient = s.val(); this.emit("ambient", this.ambient); });
     on("kicked/" + this.uid, (s) => { if (s.exists()) this.emit("kicked"); });
     const rq = db.query(this.ref("requests"), db.orderByChild("ts"), db.limitToLast(30));
     this.unsubs.push(db.onValue(rq, (s) => { this.requests = s.val() || {}; this.emit("requests"); }, () => {}));
@@ -183,6 +185,16 @@ export class Session extends EventTarget {
     return this.fb.db.update(this.ref("astro"), { cur: rec, ["hist/" + id]: rec });
   }
   clearStar() { return this.fb.db.set(this.ref("astro/cur"), null); }
+
+  // Nastroje dźwiękowe (tylko GM): { a: { id, vol }, b: { id, vol } }; pusty obiekt = cisza.
+  setAmbient(state) {
+    const clean = {};
+    for (const k of ["a", "b"]) {
+      const s = state && state[k];
+      if (s && s.id) clean[k] = { id: String(s.id), vol: Math.round(Math.max(0, Math.min(1, Number(s.vol) || 0)) * 100) / 100 };
+    }
+    return this.fb.db.set(this.ref("ambient"), Object.keys(clean).length ? clean : null);
+  }
 
   claimGM() { return this.fb.db.set(this.ref("meta/gm"), this.uid); }
 

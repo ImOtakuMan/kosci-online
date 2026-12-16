@@ -469,3 +469,32 @@
   -webkit-mask: var(--sigil) center / contain no-repeat; mask: var(--sigil) center / contain no-repeat;
 }
 .sigil-ink.shuffling { opacity: 0.55; filter: blur(0.5px); }
+
+/* ---------- nastroje dźwiękowe ---------- */
+.ambient-btn { color: #b4a080; }
+.ambient-btn.playing { color: #ffe2a0; box-shadow: inset 0 0 0 1px #c99a3c, 0 0 10px rgba(230, 170, 70, 0.45); animation: amb-pulse 2.8s ease-in-out infinite; }
+@keyframes amb-pulse { 50% { box-shadow: inset 0 0 0 1px #c99a3c, 0 0 16px rgba(230, 170, 70, 0.7); } }
+.ambient-now { font-size: 0.8rem; font-style: italic; color: #e8c977; white-space: nowrap; max-width: 14em; overflow: hidden; text-overflow: ellipsis; }
+.amb-panel { display: grid; gap: 10px; }
+.amb-status { margin: 0; font-style: italic; }
+.amb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.amb-tile {
+  display: grid; gap: 2px; text-align: left; padding: 8px 10px; cursor: pointer;
+  font: 13px/1.2 var(--serif); color: var(--parch-ink); background: rgba(255, 245, 220, 0.35);
+  border: 1px solid rgba(120, 80, 30, 0.45); border-radius: 6px;
+}
+.amb-tile:hover { background: rgba(255, 230, 170, 0.65); border-color: #8a5a22; }
+.amb-tile.on { background: linear-gradient(#6b4518, #3f270c); color: #ffe2a0; border-color: #c99a3c; box-shadow: 0 0 10px rgba(230, 170, 70, 0.4); }
+.amb-name { font-family: var(--caps); font-weight: 700; font-size: 0.92rem; }
+.amb-hint { font-size: 0.75rem; opacity: 0.8; }
+.amb-row { display: grid; grid-template-columns: 11em 1fr; align-items: center; gap: 10px; }
+.amb-row input[type=range] { width: 100%; accent-color: #b07a2a; }
+.amb-mixer { display: grid; gap: 6px; }
+.amb-check { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.amb-gesture {
+  position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 60;
+  padding: 10px 18px; font: inherit; font-weight: 700; cursor: pointer;
+  color: #ffe2a0; background: linear-gradient(#5a3a16, #2e1c08); border: 1px solid #c99a3c; border-radius: 22px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6), 0 0 12px rgba(230, 170, 70, 0.35);
+}
+.amb-gesture[hidden] { display: none; }

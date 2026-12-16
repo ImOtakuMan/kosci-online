@@ -31,6 +31,8 @@ import { WoundStore } from "./wounds.js";
 import { openAstro } from "./ui/astro.js";
 import { createStarOverlay } from "./ui/star-overlay.js";
 import { starSign } from "./starsigns.js";
+import { createAmbient, ambientLabel } from "./ambient.js";
+import { openAmbientPanel } from "./ui/ambient-panel.js";
 
 let fb = null;
 let wounds = null; // Żywotność postaci przy stole (swoja; GM wszystkich)
@@ -370,6 +372,8 @@ function closeSession() {
   if (table) table.clear();
   if (starOverlay) starOverlay.set(0);
   lastStarSeen = undefined;
+  ambient.set(null);
+  renderAmbient();
   lastLockState = undefined;
 }
 
@@ -405,6 +409,11 @@ function wireSession() {
     if (starOverlay) starOverlay.set(sign ? sign.n : 0, lastStarSeen === undefined ? {} : { animate: true, wheel: e.detail && e.detail.how === "los" });
     if (lastStarSeen !== undefined && sign && sign.n !== lastStarSeen && comms) comms.system("Nad światem rozbłysnął znak: " + sign.name + ".", "session");
     lastStarSeen = sign ? sign.n : 0;
+  });
+  s.addEventListener("ambient", (e) => {
+    if (s !== session) return;
+    ambient.set(e.detail);
+    renderAmbient();
   });
   s.addEventListener("requests", () => { if (s === session) { renderRequests(); refreshGroupSummaries(); } });
   s.addEventListener("kicked", () => {
@@ -1053,6 +1062,8 @@ function showSession() {
   if (!starOverlay) starOverlay = createStarOverlay(document.querySelector("#session .table-stage"));
   starOverlay.set(session.star ? session.star.n : 0);
   starOverlay.layout();
+  ambient.set(session.ambient);
+  renderAmbient();
   if (!sessionBuilt) {
     sessionBuilt = true;
     trayApi = createTray($("tray"), {
@@ -1352,6 +1363,22 @@ $("lockBtn").addEventListener("click", () => {
     .catch((e) => toast(e.message, "err"));
 });
 $("astroBtn").addEventListener("click", () => { if (session) openAstro(fb, session); });
+$("ambientBtn").addEventListener("click", () => { if (session) openAmbientPanel(session, ambient); });
+
+// Nastroje dźwiękowe: silnik gra pętle, pasek pokazuje, co gra, a dymek prosi o kliknięcie,
+// gdy przeglądarka nie pozwala jeszcze odtworzyć dźwięku.
+const ambientGesture = h("button", { type: "button", class: "amb-gesture", hidden: true, onclick: () => ambient.unlock() }, "♪ Kliknij, aby słyszeć nastrój stołu");
+document.body.append(ambientGesture);
+const ambient = createAmbient({ onNeedGesture: (need) => { ambientGesture.hidden = !need; } });
+function renderAmbient() {
+  const label = session ? ambientLabel(session.ambient) : "";
+  const b = $("ambientBtn");
+  b.classList.toggle("playing", !!label);
+  b.title = label ? "Nastroje: gra " + label : "Nastroje (cisza)";
+  $("ambientNow").textContent = label ? "♪ " + label : "";
+  $("ambientNow").hidden = !label;
+  if (!label) ambientGesture.hidden = true;
+}
 
 $("gmToolsBtn").addEventListener("click", (e) => {
   if (!session || !session.isGM) return;
