@@ -44,6 +44,13 @@ Kampanie, w których się gra, są na ekranie startowym („Wejdź”). „Wyjd�
 - **Przerzut** z panelu wyniku: za Punkt Szczęścia (ubywa z karty) albo za zgodą GM. Poprzedni wynik zostaje w kronice.
 - GM klika cechę na karcie gracza i **zleca test**. Gracz rzuca jednym przyciskiem „Rzuć k100”.
 - Narzędzia GM: **test grupowy** (zestawienie sukcesów), **test przeciwstawny** (także z postacią niezależną; wygrywa więcej PS), **notatki** (kampania, BN, miejsca, wydarzenia), wiadomość do kilku graczy.
+- **Tacka pamięta wybrane kości**: zestaw i modyfikator zostają po rzucie (także po odświeżeniu strony), zmienia je tylko gracz.
+- **Znaki gwiezdne** (przycisk z gwiazdą na pasku): 20 znaków z pomocy dla graczy WFRP 4. GM losuje znak na k20 albo wybiera go ręcznie; panel pokazuje grafikę, opis, patronat, wygląd na niebie, porę roku i historię. Losowanie pokazuje wszystkim koło zodiaku na środku stołu. Aktywny znak jest wypalony w deskach karczmy po obu bokach widoku (z kręgiem astrologicznym i nazwą): żar biegnie po liniach, sypie iskrami i dymi, potem ślad się tli. Przy zmianie stary znak gaśnie. Grafiki w `assets/stol/gwiazdy/` (prompty w `prompty.md`).
+- **Blokada rzutów**: kłódka na pasku blokuje rzuty wszystkich graczy (GM rzuca dalej), a menu portretu blokuje jednego gracza (kłódka przy portrecie). Pilnują tego też reguły bazy.
+- **Notatki gracza** (przycisk „Notatki” na górnym pasku stołu): prywatne zapiski w zakładkach Dziennik, Postacie, Miejsca, Zadania i tropy. Osobne w każdej kampanii, zapis sam po chwili, widzi je tylko właściciel (lobbies/{kod}/locks           blokady rzutów: all (cały stół), u/{uid} (gracz); pisze GM
+lobbies/{kod}/astro/cur       aktywny znak gwiezdny { n, how: los|wybor, ts }; pisze GM
+lobbies/{kod}/astro/hist      historia znaków
+users/{uid}/notes/{kod}).
 
 ## Rzuty
 
@@ -96,6 +103,7 @@ lobbies/{kod}/requests/{id}    testy zlecone przez GM
 lobbies/{kod}/rolls, whisper, gmResults, gmDetails, presence, kicked
 lobbies/{kod}/chat, inbox/{uid}  czat i prywatne wiadomości
 lobbies/{kod}/gmNotes         notatki GM (tylko GM)
+users/{uid}/notes/{kod}       notatki gracza z kampanii (tylko on)
 lobbies/{kod}/status/{uid}    stany (c) i rany krytyczne (crit); pisze GM albo właściciel
 lobbies/{kod}/rerollAsks     prośby o przerzut (gracz tworzy, GM ustawia st = ok/no)
 characters/{uid}/{id}/gms     zgoda dla GM kampanii, w której gra ta postać

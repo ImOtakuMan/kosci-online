@@ -27,6 +27,8 @@ export class Session extends EventTarget {
     this.presence = {};
     this.kicked = {};
     this.requests = {};
+    this.locks = {}; // { all: true, u: { uid: true } } — blokady rzutów od GM
+    this.star = null; // aktywny znak gwiezdny { n, ts, how }
     this.connected = false;
     this.loaded = { meta: false, members: false };
     this.unsubs = [];
@@ -114,6 +116,8 @@ export class Session extends EventTarget {
       this.emit("change");
     });
     on("presence", (s) => { this.presence = s.val() || {}; this.emit("change"); });
+    on("locks", (s) => { this.locks = s.val() || {}; this.emit("change"); });
+    on("astro/cur", (s) => { this.star = s.val(); this.emit("star", this.star); });
     on("kicked/" + this.uid, (s) => { if (s.exists()) this.emit("kicked"); });
     const rq = db.query(this.ref("requests"), db.orderByChild("ts"), db.limitToLast(30));
     this.unsubs.push(db.onValue(rq, (s) => { this.requests = s.val() || {}; this.emit("requests"); }, () => {}));
@@ -160,6 +164,25 @@ export class Session extends EventTarget {
       this.fb.db.set(this.ref("meta/gm"), this.uid).catch(() => {}).finally(() => (this.claiming = false));
     }
   }
+
+  // Czy ten gracz może teraz rzucać? null = tak, "all" = stół zablokowany, "me" = zablokowany gracz.
+  // Mistrz Gry rzuca zawsze. Reguły bazy pilnują tego samego.
+  rollBlocked(uid = this.uid) {
+    if (uid === this.meta?.gm) return null;
+    if (this.locks.u && this.locks.u[uid]) return "me";
+    if (this.locks.all) return "all";
+    return null;
+  }
+  setLockAll(on) { return this.fb.db.set(this.ref("locks/all"), on ? true : null); }
+  setLockUser(uid, on) { return this.fb.db.set(this.ref("locks/u/" + uid), on ? true : null); }
+
+  // Znak gwiezdny nad światem: aktywny + wpis w historii. how: "los" | "wybor".
+  setStar(n, how) {
+    const id = this.fb.db.push(this.ref("astro/hist")).key;
+    const rec = { n, how, ts: this.fb.TS() };
+    return this.fb.db.update(this.ref("astro"), { cur: rec, ["hist/" + id]: rec });
+  }
+  clearStar() { return this.fb.db.set(this.ref("astro/cur"), null); }
 
   claimGM() { return this.fb.db.set(this.ref("meta/gm"), this.uid); }
 

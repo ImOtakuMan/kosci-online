@@ -28,7 +28,8 @@ export function playerCard(session, uid, m, variant, rollingUid) {
       h("img", { src: portraitURL(m.portrait), alt: "", draggable: "false" }),
       isGM ? crownSVG() : null,
       h("span", { class: "dot " + status, title: STATUS_TEXT[status] }),
-      mailBadge(uid)),
+      mailBadge(uid),
+      variant === "table" && session.locks?.u?.[uid] && !isGM ? lockBadge() : null),
     h("div", { class: "player-text" },
       h("strong", { class: "char", text: m.char || "Bezimienny" }),
       h("span", { class: "who", text: m.player + (uid === session.uid ? " (ty)" : "") }),
@@ -47,6 +48,13 @@ export function playerCard(session, uid, m, variant, rollingUid) {
 // Akcje dostarczane przez app.js (np. otwarcie karty postaci).
 const actions = { hpBar: null, openSheet: null, unread: () => 0, canMessage: () => false, message: null, statusStrip: null, openStatus: null };
 export function setPlayerActions(a) { Object.assign(actions, a); }
+
+// Kłódka przy portrecie: Mistrz Gry zablokował rzuty tego gracza.
+function lockBadge() {
+  const b = h("span", { class: "lock-badge", title: "Rzuty zablokowane przez Mistrza Gry" });
+  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 10.5V8a4.5 4.5 0 0 1 9 0v2.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><rect x="4.5" y="10.5" width="15" height="10.5" rx="2" fill="currentColor"/></svg>';
+  return b;
+}
 
 // Koperta przy portrecie: nieprzeczytane prywatne wiadomości od tego gracza.
 function mailBadge(uid) {
@@ -70,6 +78,13 @@ function openPlayerMenu(session, uid, m, anchor) {
     items.push({ label: (uid === session.uid || session.isGM) ? "Stany i rany krytyczne…" : "Stany i rany krytyczne (podgląd)", onclick: () => actions.openStatus(uid, m) });
   }
   if (session.isGM && uid !== session.uid) {
+    const locked = !!session.locks?.u?.[uid];
+    items.push({
+      label: locked ? "🔓 Odblokuj rzuty gracza" : "🔒 Zablokuj rzuty gracza",
+      onclick: () => session.setLockUser(uid, !locked)
+        .then(() => toast(locked ? m.player + " może znowu rzucać." : "Zablokowano rzuty: " + m.player + "."))
+        .catch((e) => toast(e.message, "err")),
+    });
     items.push({
       label: "Przekaż status GM",
       onclick: async () => {
