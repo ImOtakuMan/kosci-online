@@ -163,6 +163,8 @@ export class RollService extends EventTarget {
 
   // mode: public | private | hidden. extra: { test, rr, fortune, label }.
   async send(expr, mode, extra) {
+    const blocked = this.session.rollBlocked();
+    if (blocked) throw new Error(blocked === "me" ? "Mistrz Gry zablokował Twoje rzuty." : "Mistrz Gry zablokował rzuty przy stole.");
     const parsed = parseExpr(expr);
     const { db } = this.fb;
     if (mode === "private") {

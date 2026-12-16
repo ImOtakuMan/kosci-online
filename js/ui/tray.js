@@ -34,10 +34,21 @@ export function dieSVG(sides, skin, text) {
   return svg;
 }
 
-// opts: { skin(): id, isGM(): bool, onRoll(expr, mode, extra) → Promise }
+// opts: { skin(): id, isGM(): bool, blocked(): null | "all" | "me", onRoll(expr, mode, extra) → Promise }
 export function createTray(root, opts) {
+  // Zestaw kości i modyfikator zostają po rzucie (także po odświeżeniu strony),
+  // zmienia je tylko sam gracz.
+  const KEY = "kosci.tray";
   const pool = Object.fromEntries(DICE_TYPES.map((s) => [s, 0]));
   const st = { mod: 0, mode: "public" };
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY) || "null");
+    if (saved) {
+      for (const s of DICE_TYPES) pool[s] = Math.max(0, Math.min(30, saved.pool?.[s] | 0));
+      st.mod = Math.max(-60, Math.min(60, saved.mod | 0));
+    }
+  } catch {}
+  const remember = () => { try { localStorage.setItem(KEY, JSON.stringify({ pool, mod: st.mod })); } catch {} };
 
   const diceRow = h("div", { class: "dice-row" });
   const poolRow = h("div", { class: "pool" });
@@ -46,6 +57,8 @@ export function createTray(root, opts) {
   const modeSeg = h("div", { class: "seg mode-seg", role: "group", "aria-label": "Tryb rzutu" });
   const exprIn = h("input", { autocomplete: "off", spellcheck: "false", placeholder: "Własny rzut: 2k6+1k8+3, k%, 1k100" });
   const error = h("p", { class: "error", hidden: true });
+  const lockNote = h("p", { class: "tray-lock", hidden: true, role: "status" });
+  const exprBtn = h("button", { type: "submit", class: "btn" }, "Rzuć");
 
   const buttons = {};
   for (const s of DICE_TYPES) {
@@ -84,6 +97,7 @@ export function createTray(root, opts) {
   }
 
   function render() {
+    remember();
     const skin = skinById(opts.skin());
     for (const s of DICE_TYPES) {
       const { b, badge } = buttons[s];
@@ -110,8 +124,15 @@ export function createTray(root, opts) {
     let pretty = "";
     try { pretty = e ? formatExpr(parseExpr(e)) : ""; } catch { pretty = e; }
     rollBtn.textContent = pretty ? "Rzuć " + pretty : "Rzuć";
-    rollBtn.disabled = !e;
+    const blocked = opts.blocked ? opts.blocked() : null;
+    rollBtn.disabled = !e || !!blocked;
+    exprBtn.disabled = !!blocked;
     rollBtn.classList.toggle("hidden-mode", st.mode !== "public");
+    root.classList.toggle("is-locked", !!blocked);
+    lockNote.hidden = !blocked;
+    lockNote.textContent = blocked === "me"
+      ? "Mistrz Gry zablokował Twoje rzuty. Wybrane kości czekają, aż je odblokuje."
+      : "Stół zablokowany: Mistrz Gry wstrzymał rzuty graczy.";
   }
 
   function showError(msg) {
@@ -135,16 +156,13 @@ export function createTray(root, opts) {
 
   rollBtn.addEventListener("click", async () => {
     const e = buildExpr();
-    if (e && (await doRoll(e))) {
-      for (const s of DICE_TYPES) pool[s] = 0;
-      render();
-    }
+    if (e) await doRoll(e);
   });
 
   const exprForm = h("form", { class: "expr", onsubmit: async (e) => {
     e.preventDefault();
     if (await doRoll(exprIn.value.trim())) exprIn.select();
-  } }, exprIn, h("button", { type: "submit", class: "btn" }, "Rzuć"));
+  } }, exprIn, exprBtn);
 
   root.replaceChildren(
     diceRow,
@@ -164,6 +182,7 @@ export function createTray(root, opts) {
       modeSeg,
       rollBtn),
     h("div", { class: "tray-bottom" }, exprForm),
+    lockNote,
     error);
   render();
   return { refresh: render };

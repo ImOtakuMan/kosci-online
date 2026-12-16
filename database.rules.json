@@ -118,7 +118,7 @@
           ".read": "auth != null && root.child('lobbies').child($code).child('members').child(auth.uid).exists()",
           ".indexOn": ["ts"],
           "$id": {
-            ".write": "auth != null && !data.exists() && newData.child('uid').val() == auth.uid && root.child('lobbies').child($code).child('members').child(auth.uid).exists()",
+            ".write": "auth != null && !data.exists() && newData.child('uid').val() == auth.uid && root.child('lobbies').child($code).child('members').child(auth.uid).exists() && (root.child('lobbies').child($code).child('meta/gm').val() == auth.uid || (root.child('lobbies').child($code).child('locks/all').val() != true && !root.child('lobbies').child($code).child('locks/u').child(auth.uid).exists()))",
             ".validate": "newData.hasChildren(['uid', 'mode', 'expr', 'dice', 'seed', 'ts']) && (newData.child('mode').val() == 'public' || (newData.child('mode').val() == 'hidden' && !newData.child('total').exists())) && newData.child('expr').isString() && newData.child('expr').val().length <= 80 && newData.child('seed').isNumber() && newData.child('ts').val() == now"
           }
         },
@@ -158,7 +158,7 @@
             ".read": "auth != null && auth.uid == $uid",
             ".indexOn": ["ts"],
             "$id": {
-              ".write": "auth != null && auth.uid == $uid && !data.exists() && root.child('lobbies').child($code).child('members').child(auth.uid).exists()",
+              ".write": "auth != null && auth.uid == $uid && !data.exists() && root.child('lobbies').child($code).child('members').child(auth.uid).exists() && (root.child('lobbies').child($code).child('meta/gm').val() == auth.uid || (root.child('lobbies').child($code).child('locks/all').val() != true && !root.child('lobbies').child($code).child('locks/u').child(auth.uid).exists()))",
               ".validate": "newData.hasChildren(['uid', 'mode', 'expr', 'dice', 'total', 'seed', 'ts']) && newData.child('uid').val() == $uid && newData.child('mode').val() == 'private' && newData.child('expr').isString() && newData.child('expr').val().length <= 80 && newData.child('ts').val() == now"
             }
           }
@@ -180,6 +180,23 @@
               ".validate": "!newData.exists() || (newData.hasChildren(['from', 'text', 'ts']) && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 1000)"
             }
           }
+        },
+        "locks": {
+          ".read": "auth != null && root.child('lobbies').child($code).child('members').child(auth.uid).exists()",
+          ".write": "auth != null && root.child('lobbies').child($code).child('meta/gm').val() == auth.uid",
+          "all": { ".validate": "newData.isBoolean()" },
+          "u": { "$uid": { ".validate": "newData.val() == true" } },
+          "$other": { ".validate": false }
+        },
+        "astro": {
+          ".read": "auth != null && root.child('lobbies').child($code).child('members').child(auth.uid).exists()",
+          ".write": "auth != null && root.child('lobbies').child($code).child('meta/gm').val() == auth.uid",
+          "cur": { ".validate": "newData.hasChildren(['n', 'how', 'ts']) && newData.child('n').isNumber() && newData.child('n').val() >= 1 && newData.child('n').val() <= 20 && (newData.child('how').val() == 'los' || newData.child('how').val() == 'wybor') && newData.child('ts').isNumber()" },
+          "hist": {
+            ".indexOn": ["ts"],
+            "$id": { ".validate": "newData.hasChildren(['n', 'how', 'ts']) && newData.child('n').isNumber() && newData.child('n').val() >= 1 && newData.child('n').val() <= 20 && (newData.child('how').val() == 'los' || newData.child('how').val() == 'wybor') && newData.child('ts').isNumber()" }
+          },
+          "$other": { ".validate": false }
         },
         "gmNotes": {
           ".read": "auth != null && root.child('lobbies').child($code).child('meta/gm').val() == auth.uid",

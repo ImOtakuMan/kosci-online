@@ -131,23 +131,35 @@ function show(dlg) {
 
 // Notatki Mistrza Gry: lobbies/{kod}/gmNotes, czyta i pisze tylko aktualny GM.
 const NOTE_SECTIONS = [["campaign", "Kampania"], ["npcs", "Postacie niezależne"], ["places", "Lokacje"], ["events", "Wydarzenia"]];
+// Notatki gracza: users/{uid}/notes/{kod}, prywatne (widzi tylko on), osobne w każdej kampanii.
+const PLAYER_SECTIONS = [["journal", "Dziennik"], ["npcs", "Postacie"], ["places", "Miejsca"], ["quests", "Zadania i tropy"]];
 
 export function openGmNotes(fb, session) {
-  if (getWindow("gm-notes")) { getWindow("gm-notes").restore(); return; }
+  openNotes(fb, { id: "gm-notes", title: "Notatki Mistrza Gry", path: session.path + "/gmNotes", sections: NOTE_SECTIONS, hint: "zapiski widoczne tylko dla Mistrza Gry", denied: "Brak dostępu (notatki widzi tylko Mistrz Gry)." });
+}
+
+export function openPlayerNotes(fb, session) {
+  openNotes(fb, { id: "my-notes", title: "Moje notatki", path: "users/" + fb.uid + "/notes/" + session.code, sections: PLAYER_SECTIONS, hint: "Twoje prywatne zapiski z tej kampanii (nikt inny ich nie widzi)", denied: "Nie udało się wczytać notatek." });
+}
+
+function openNotes(fb, o) {
+  if (getWindow(o.id)) { getWindow(o.id).restore(); return; }
+  const NOTE_SECTIONS = o.sections;
+  const ref = (p) => fb.ref(o.path + (p ? "/" + p : ""));
   const timers = {};
   const areas = {};
   let unsub = null;
-  let section = "campaign";
+  let section = NOTE_SECTIONS[0][0];
   const tabs = h("div", { class: "s-tabs" });
   const body = h("div", { class: "notes-body" });
   const status = h("small", { class: "muted notes-status" });
   for (const [id, label] of NOTE_SECTIONS) {
-    const ta = h("textarea", { class: "notes-area", placeholder: label + ": zapiski widoczne tylko dla Mistrza Gry", spellcheck: "true" });
+    const ta = h("textarea", { class: "notes-area", placeholder: label + ": " + o.hint, spellcheck: "true" });
     ta.addEventListener("input", () => {
       clearTimeout(timers[id]);
       status.textContent = "Zapisuję…";
       timers[id] = setTimeout(() => {
-        fb.db.set(session.ref("gmNotes/" + id), ta.value.slice(0, 20000))
+        fb.db.set(ref(id), ta.value.slice(0, 20000))
           .then(() => (status.textContent = "Zapisano"))
           .catch((e) => (status.textContent = "Nie zapisano: " + e.message));
       }, 600);
@@ -160,17 +172,17 @@ export function openGmNotes(fb, session) {
   };
   renderTabs();
   openWindow({
-    id: "gm-notes", title: "Notatki Mistrza Gry", width: 620, height: 520,
+    id: o.id, title: o.title, width: 620, height: 520,
     body: h("div", { class: "gm-notes" }, tabs, body, status),
     onClose: () => { if (unsub) unsub(); },
   });
-  unsub = fb.db.onValue(session.ref("gmNotes"), (s) => {
+  unsub = fb.db.onValue(ref(""), (s) => {
     const v = s.val() || {};
     for (const [id] of NOTE_SECTIONS) {
       if (document.activeElement === areas[id] || timers[id] && areas[id].value !== (v[id] || "")) continue;
       areas[id].value = v[id] || "";
     }
-  }, () => { status.textContent = "Brak dostępu (notatki widzi tylko Mistrz Gry)."; });
+  }, () => { status.textContent = o.denied; });
 }
 
 // Zestawienie wyników testu grupowego albo przeciwstawnego (okno GM, odświeżane na bieżąco).

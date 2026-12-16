@@ -343,3 +343,129 @@
 .wounds-dialog .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
 .wounds-in { width: 64px; }
 .wounds-dialog .btn.ghost { color: #4a3520; border-color: #8a6a3e; }
+
+/* ---------- znak gwiezdny po bokach karczmy ---------- */
+/* Pola po bokach widoku sesji (liczone w star-overlay.js); znak jest wypalony w deskach tła. */
+#session { position: relative; }
+#session > .bar, #session > .session-grid { position: relative; z-index: 1; }
+.star-sides { position: absolute; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+.star-slot { position: absolute; display: grid; place-items: center; }
+.star-side { grid-area: 1 / 1; position: relative; width: var(--sz); aspect-ratio: 1 / 1.42; opacity: 0; transition: opacity 1.2s ease; }
+.star-side.on { opacity: 1; }
+.star-side.out { opacity: 0; transition-duration: 1.6s; }
+.star-side canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.star-side .scorch { opacity: 0.85; }
+.star-side .char { opacity: 0.92; }
+
+/* koło zodiaku przy losowaniu: na środku stołu, widzą je wszyscy */
+.zodiac-wheel {
+  position: absolute; left: 50%; top: 50%; z-index: 4; height: 86%; aspect-ratio: 1;
+  transform: translate(-50%, -50%) scale(0.85); opacity: 0; pointer-events: none;
+  transition: opacity 0.6s ease, transform 0.6s ease;
+}
+.zodiac-wheel.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.zodiac-wheel.out { opacity: 0; transform: translate(-50%, -50%) scale(1.05); }
+.zw-disc {
+  position: absolute; inset: 0; border-radius: 50%;
+  background: radial-gradient(circle, rgba(40, 24, 12, 0.94) 0 34%, rgba(26, 15, 7, 0.95) 35% 61%, rgba(48, 30, 14, 0.96) 62% 100%);
+  box-shadow: 0 0 0 3px #8a6328, 0 0 0 6px #2a1a0b, 0 0 0 7px #c99a3c, 0 10px 40px rgba(0, 0, 0, 0.8), inset 0 0 40px rgba(0, 0, 0, 0.7);
+}
+.zw-ring { position: absolute; inset: 0; border-radius: 50%; }
+.zw-ring::before { content: ""; position: absolute; inset: 7%; border-radius: 50%; border: 1px dashed rgba(201, 154, 60, 0.45); }
+.zw-item {
+  position: absolute; left: 50%; top: 50%; width: 13%; aspect-ratio: 1;
+  transform: translate(-50%, -50%) rotate(var(--a)) translateY(-390%);
+  background: #d9b463; opacity: 0.8;
+  -webkit-mask: var(--sigil) center / contain no-repeat; mask: var(--sigil) center / contain no-repeat;
+  transition: background 0.4s, filter 0.4s, opacity 0.4s;
+}
+.zw-item.hit { background: #fff1c0; opacity: 1; filter: drop-shadow(0 0 6px #ffb84a) drop-shadow(0 0 14px #ff8a1e); }
+.zw-hub {
+  position: absolute; left: 50%; top: 50%; width: 30%; aspect-ratio: 1; transform: translate(-50%, -50%);
+  display: grid; place-items: center; border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #5a3a1c, #1c1008); box-shadow: 0 0 0 2px #c99a3c, inset 0 0 18px rgba(0, 0, 0, 0.8);
+  font: 700 clamp(18px, 4.5vh, 42px) var(--title); color: #e8c977; text-shadow: 0 0 8px rgba(255, 170, 60, 0.6);
+}
+.zw-hub.hit { color: #fff0c0; box-shadow: 0 0 0 2px #ffd27a, 0 0 24px #ff9a2a, inset 0 0 18px rgba(0, 0, 0, 0.6); }
+.zw-pointer {
+  position: absolute; left: 50%; top: -6.5%; width: 0; height: 0; transform: translateX(-50%);
+  border-left: 12px solid transparent; border-right: 12px solid transparent; border-top: 22px solid #e8c977;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.8));
+}
+.zw-name {
+  position: absolute; left: 50%; bottom: -10%; transform: translateX(-50%); white-space: nowrap;
+  padding: 3px 14px; font: 700 clamp(15px, 3vh, 24px) var(--title); color: #2b1d12;
+  background: linear-gradient(#efdcae, #cdb27a); border: 1px solid #6b4a1e; border-radius: 4px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.7); animation: zw-name 0.5s ease-out;
+}
+@keyframes zw-name { from { opacity: 0; transform: translate(-50%, 8px); } }
+@media (prefers-reduced-motion: reduce) { .zw-ring { transition-duration: 0.8s !important; } }
+
+/* ---------- blokada rzutów ---------- */
+.btn.icon svg { width: 18px; height: 18px; display: block; }
+.lock-btn { color: #b4a080; }
+.lock-btn.locked { color: #ffcf6e; background: linear-gradient(#7a2318, #45100b); box-shadow: inset 0 1px 0 rgba(255, 200, 150, 0.25), inset 0 0 0 1px #a8452f, 0 0 10px rgba(200, 60, 30, 0.45); }
+.lock-btn.readonly { cursor: help; }
+.astro-btn { color: #e8c977; }
+.tray-lock {
+  margin: 8px 0 0; padding: 6px 10px 6px 32px; position: relative;
+  font-style: italic; color: #f3dcae; background: rgba(110, 22, 14, 0.55);
+  border: 1px solid #8e2b1d; border-radius: 5px;
+}
+.tray-lock::before {
+  content: ""; position: absolute; left: 9px; top: 50%; width: 15px; height: 15px; transform: translateY(-50%);
+  background: #ffcf6e;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7.5 10.5V8a4.5 4.5 0 0 1 9 0v2.5' fill='none' stroke='black' stroke-width='2.6'/%3E%3Crect x='4.5' y='10.5' width='15' height='10.5' rx='2'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7.5 10.5V8a4.5 4.5 0 0 1 9 0v2.5' fill='none' stroke='black' stroke-width='2.6'/%3E%3Crect x='4.5' y='10.5' width='15' height='10.5' rx='2'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.tray.is-locked .roll-btn, .tray.is-locked .expr .btn { filter: grayscale(0.7); }
+.lock-badge {
+  position: absolute; right: -7px; top: -7px; z-index: 2;
+  width: 22px; height: 22px; padding: 3px; border-radius: 50%;
+  color: #ffcf6e; background: radial-gradient(#8e2b1d, #4a0f09);
+  border: 1px solid #c0583a; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+}
+.lock-badge svg { width: 100%; height: 100%; display: block; }
+
+/* ---------- panel astrologiczny ---------- */
+.astro { display: flex; flex-direction: column; gap: 10px; }
+.astro-status { margin: 0; }
+.astro-cur {
+  display: flex; gap: 16px; align-items: flex-start; padding: 12px;
+  background: rgba(90, 60, 30, 0.08); border: 1px solid rgba(107, 82, 54, 0.4); border-radius: 6px;
+}
+.astro-none { margin: 6px 0; font-style: italic; color: var(--parch-muted); }
+.astro-text { flex: 1; min-width: 0; }
+.astro-text h3 { margin: 0 0 2px; font-family: var(--title); font-size: 22px; color: #4a2a12; }
+.astro-meta { margin: 0 0 8px; font-size: 13px; font-style: italic; color: var(--parch-muted); }
+.astro-desc { margin: 0 0 8px; }
+.astro-props { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 0; font-size: 14px; }
+.astro-props dt { font-family: var(--caps); color: #7a4a1c; }
+.astro-props dd { margin: 0; }
+.astro-controls { flex-wrap: wrap; gap: 8px; }
+.astro-controls .btn.on { box-shadow: inset 0 0 0 2px var(--gold); }
+.astro-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; }
+.astro-pick {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 4px;
+  font: 13px/1.2 var(--serif); color: var(--parch-ink); text-align: center;
+  background: rgba(255, 245, 220, 0.35); border: 1px solid rgba(107, 82, 54, 0.45); border-radius: 5px; cursor: pointer;
+}
+.astro-pick:hover { background: rgba(255, 230, 170, 0.6); border-color: #8a5a22; }
+.astro-h { margin: 6px 0 0; font-family: var(--caps); color: #5a3a1a; }
+.astro-hist { margin: 0; padding: 0; list-style: none; max-height: 190px; overflow: auto; }
+.astro-hist li { display: flex; gap: 10px; align-items: baseline; padding: 3px 2px; border-bottom: 1px dotted rgba(107, 82, 54, 0.35); }
+.astro-hist-when { font-size: 13px; color: var(--parch-muted); min-width: 120px; }
+/* znak jako ryt tuszem na pergaminie (maska z obrazu) */
+.sigil-ink { isolation: isolate; position: relative; flex: none; width: 56px; height: 56px; display: grid; place-items: center; }
+.sigil-ink b { font: 700 20px var(--title); color: #6b4a22; }
+.sigil-ink.has-img b { display: none; }
+.sigil-ink.has-img::before {
+  content: ""; position: absolute; inset: 0; background: #3a1c08;
+  -webkit-mask: var(--sigil) center / contain no-repeat; mask: var(--sigil) center / contain no-repeat;
+}
+.sigil-ink.big { width: 128px; height: 128px; }
+.sigil-ink.big.has-img::after {
+  content: ""; position: absolute; inset: 0; background: #e0902c; filter: blur(8px); opacity: 0.35; z-index: -1;
+  -webkit-mask: var(--sigil) center / contain no-repeat; mask: var(--sigil) center / contain no-repeat;
+}
+.sigil-ink.shuffling { opacity: 0.55; filter: blur(0.5px); }

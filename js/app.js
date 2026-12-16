@@ -25,9 +25,12 @@ import { Messages, nameOf } from "./messages.js";
 import { createComms } from "./ui/comms.js";
 import { resultCard } from "./ui/result-card.js";
 import { playLuck } from "./ui/effects.js";
-import { openGroupTest, openOpposedTest, openGmNotes, summaryWindow } from "./ui/gm-tools.js";
+import { openGroupTest, openOpposedTest, openGmNotes, openPlayerNotes, summaryWindow } from "./ui/gm-tools.js";
 import { StatusStore, statusStrip, openStatusDialog } from "./ui/status.js";
 import { WoundStore } from "./wounds.js";
+import { openAstro } from "./ui/astro.js";
+import { createStarOverlay } from "./ui/star-overlay.js";
+import { starSign } from "./starsigns.js";
 
 let fb = null;
 let wounds = null; // Żywotność postaci przy stole (swoja; GM wszystkich)
@@ -365,6 +368,9 @@ function closeSession() {
   historyRolls.length = 0;
   seen.clear();
   if (table) table.clear();
+  if (starOverlay) starOverlay.set(0);
+  lastStarSeen = undefined;
+  lastLockState = undefined;
 }
 
 function wireSession() {
@@ -391,6 +397,14 @@ function wireSession() {
     refreshSheetWindows();
     if (trayApi) trayApi.refresh();
     refresh();
+  });
+  s.addEventListener("star", (e) => {
+    if (s !== session) return;
+    const sign = e.detail && starSign(e.detail.n);
+    // pierwsze wczytanie: znak od razu wypalony; zmiana przy stole: losowanie kołem albo wypalanie
+    if (starOverlay) starOverlay.set(sign ? sign.n : 0, lastStarSeen === undefined ? {} : { animate: true, wheel: e.detail && e.detail.how === "los" });
+    if (lastStarSeen !== undefined && sign && sign.n !== lastStarSeen && comms) comms.system("Nad światem rozbłysnął znak: " + sign.name + ".", "session");
+    lastStarSeen = sign ? sign.n : 0;
   });
   s.addEventListener("requests", () => { if (s === session) { renderRequests(); refreshGroupSummaries(); } });
   s.addEventListener("kicked", () => {
@@ -1003,6 +1017,9 @@ function startOpposedTest() {
 // ---------- sesja przy stole ----------
 
 let table = null;
+let starOverlay = null;
+let lastStarSeen; // numer znaku przy ostatnim zdarzeniu (undefined = jeszcze nie wczytany)
+let lastLockState; // wynik session.rollBlocked() przy ostatnim odświeżeniu
 let trayApi = null;
 let comms = null;
 let messages = null;
@@ -1033,11 +1050,15 @@ function showSession() {
     });
   }
   if (session.meta) table.setTheme(session.meta.table || "felt");
+  if (!starOverlay) starOverlay = createStarOverlay(document.querySelector("#session .table-stage"));
+  starOverlay.set(session.star ? session.star.n : 0);
+  starOverlay.layout();
   if (!sessionBuilt) {
     sessionBuilt = true;
     trayApi = createTray($("tray"), {
       skin: () => (session.me && session.me.skin) || "classic",
       isGM: () => session.isGM,
+      blocked: () => session && session.rollBlocked(),
       onRoll: (expr, mode, extra) => {
         ensureAudio();
         return rolls.send(expr, mode, extra);
@@ -1080,6 +1101,33 @@ function renderSeats() {
   const notice = $("gmNoticeTable");
   notice.hidden = !gmNotice(notice);
   if (trayApi) trayApi.refresh();
+  renderLock();
+}
+
+// Kłódka na pasku: stan blokady rzutów. GM nią przełącza, gracze widzą stan.
+const lockSVG = (closed) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' +
+  (closed ? "M7.5 10.5V8a4.5 4.5 0 0 1 9 0v2.5" : "M7.5 10.5V8a4.5 4.5 0 0 1 8.7-1.6") +
+  '" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><rect x="4.5" y="10.5" width="15" height="10.5" rx="2" fill="currentColor"/><path d="M12 14v3" stroke="#1b120a" stroke-width="2" stroke-linecap="round"/></svg>';
+function lockText(state) {
+  if (state === "me") return "Mistrz Gry zablokował Twoje rzuty.";
+  if (state === "all") return "Mistrz Gry zablokował rzuty przy stole.";
+  return "Możesz znowu rzucać.";
+}
+function renderLock() {
+  const b = $("lockBtn");
+  const all = !!(session.locks && session.locks.all);
+  b.innerHTML = lockSVG(all);
+  b.classList.toggle("locked", all);
+  b.classList.toggle("readonly", !session.isGM);
+  b.title = session.isGM
+    ? (all ? "Rzuty graczy zablokowane: kliknij, żeby odblokować" : "Zablokuj rzuty wszystkich graczy (Ty nadal rzucasz)")
+    : (all ? "Mistrz Gry zablokował rzuty przy stole" : "Rzuty odblokowane");
+  const mine = session.rollBlocked();
+  if (lastLockState !== undefined && mine !== lastLockState) {
+    toast(lockText(mine), mine ? "err" : "");
+    if (comms) comms.system(lockText(mine), "session");
+  }
+  lastLockState = mine;
 }
 
 function showBanner(roll) {
@@ -1286,6 +1334,7 @@ $("endBtn").addEventListener("click", async () => {
   session.endSession().catch((e) => toast(e.message, "err"));
 });
 
+$("notesBtn").addEventListener("click", () => { if (session) openPlayerNotes(fb, session); });
 $("sheetBtn").addEventListener("click", (e) => {
   if (!session) return;
   const withChars = sortedMembers(session).filter(([, m]) => !m.noChar);
@@ -1293,6 +1342,16 @@ $("sheetBtn").addEventListener("click", (e) => {
   if (!withChars.length) { toast("Nikt w drużynie nie ma jeszcze postaci."); return; }
   popMenu(e.currentTarget, withChars.map(([uid, m]) => ({ label: (m.char || m.player) + (uid === session.uid ? " (Ty)" : " — " + m.player), onclick: () => openSheetWindow(uid) })));
 });
+
+$("lockBtn").addEventListener("click", () => {
+  if (!session) return;
+  if (!session.isGM) { toast(session.rollBlocked() ? lockText(session.rollBlocked()) : "Rzuty są odblokowane."); return; }
+  const on = !(session.locks && session.locks.all);
+  session.setLockAll(on)
+    .then(() => toast(on ? "Zablokowano rzuty graczy. Ty nadal możesz rzucać." : "Gracze mogą znowu rzucać."))
+    .catch((e) => toast(e.message, "err"));
+});
+$("astroBtn").addEventListener("click", () => { if (session) openAstro(fb, session); });
 
 $("gmToolsBtn").addEventListener("click", (e) => {
   if (!session || !session.isGM) return;
