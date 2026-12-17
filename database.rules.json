@@ -188,6 +188,14 @@
           "u": { "$uid": { ".validate": "newData.val() == true" } },
           "$other": { ".validate": false }
         },
+        "sfx": {
+          ".read": "auth != null && root.child('lobbies').child($code).child('members').child(auth.uid).exists()",
+          ".write": "auth != null && root.child('lobbies').child($code).child('meta/gm').val() == auth.uid",
+          ".validate": "newData.hasChildren(['id', 'ts']) && newData.child('id').isString() && newData.child('id').val().length <= 24 && newData.child('ts').isNumber()",
+          "id": { ".validate": true },
+          "ts": { ".validate": true },
+          "$other": { ".validate": false }
+        },
         "ambient": {
           ".read": "auth != null && root.child('lobbies').child($code).child('members').child(auth.uid).exists()",
           ".write": "auth != null && root.child('lobbies').child($code).child('meta/gm').val() == auth.uid",

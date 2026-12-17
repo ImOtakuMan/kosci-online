@@ -2,7 +2,7 @@
 // Dane: lobbies/{kod}/status/{uid} = { c: { klucz: liczba }, crit: { id: { name, loc, note, ts } } }.
 // Zmieniać może Mistrz Gry (każdemu) i gracz (sobie). Widzą wszyscy w kampanii.
 
-import { h, toast } from "./dom.js";
+import { h, ico, toast } from "./dom.js";
 import { HIT_LOCATIONS } from "../systems/wfrp4.js";
 
 // [klucz, nazwa, czy się kumuluje, krótki opis, kolor zapasowej ikonki]
@@ -86,7 +86,7 @@ export function openStatusDialog(store, uid, name) {
   const editable = store.canEdit(uid);
   const body = h("div", { class: "status-body" });
   const dlg = h("dialog", { class: "parchment-dialog status-dialog wide" },
-    h("h2", { text: "Stany: " + name }),
+    h("h2", {}, ico("bandaz"), "Stany: " + name),
     h("p", { class: "muted", text: editable ? "Kliknij + albo −, żeby zmienić poziom stanu. Widzą to wszyscy przy stole." : "Podgląd. Stany zmienia Mistrz Gry albo właściciel postaci." }),
     body,
     h("div", { class: "row end" },
@@ -122,7 +122,7 @@ export function openStatusDialog(store, uid, name) {
         editable ? h("button", { type: "button", class: "btn small ghost", title: "Wyleczona — usuń", onclick: () => store.removeCrit(uid, id).catch(fail) }, "Wyleczona") : null));
     body.replaceChildren(
       h("div", { class: "cond-grid" }, ...rows),
-      h("h3", { text: "Rany krytyczne" }),
+      h("h3", {}, ico("serce"), "Rany krytyczne"),
       critList.length ? h("ul", { class: "crit-list" }, ...critList) : h("p", { class: "muted", text: "Brak ran krytycznych." }),
       addForm || "");
   };

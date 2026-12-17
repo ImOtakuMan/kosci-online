@@ -498,3 +498,38 @@
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6), 0 0 12px rgba(230, 170, 70, 0.35);
 }
 .amb-gesture[hidden] { display: none; }
+
+/* ---------- ikony z rycin (maska w kolorze tekstu) i malowane ---------- */
+.ui-ico {
+  display: inline-block; flex: none; width: 1.2em; height: 1.2em; vertical-align: -0.24em;
+  background: currentColor; -webkit-mask: var(--ico) center / contain no-repeat; mask: var(--ico) center / contain no-repeat;
+}
+.ui-ico.painted { background: var(--ico) center / contain no-repeat; -webkit-mask: none; mask: none; }
+.pop-menu button { display: flex; align-items: center; gap: 8px; }
+.pop-menu .ui-ico { width: 20px; height: 20px; color: #4a2a0c; }
+.win-bar .win-ico { width: 20px; height: 20px; margin-right: 8px; color: #e8c977; }
+dialog h2 .ui-ico, dialog h3 .ui-ico, .parchment-dialog h2 .ui-ico { margin-right: 8px; color: #7a4a1a; }
+.amb-tile { grid-template-columns: 30px 1fr; column-gap: 8px; align-items: center; }
+.amb-tile .ui-ico { grid-row: span 2; width: 30px; height: 30px; color: #6b4518; }
+.amb-tile.on .ui-ico { color: #ffe2a0; }
+.amb-h { margin: 4px 0 6px; font-family: var(--caps); color: #5a3a1a; }
+.amb-fx { display: flex; flex-wrap: wrap; gap: 6px; }
+.amb-fx-btn {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; cursor: pointer;
+  font: 13px/1.2 var(--serif); color: var(--parch-ink); background: rgba(255, 245, 220, 0.35);
+  border: 1px solid rgba(107, 82, 54, 0.45); border-radius: 16px;
+}
+.amb-fx-btn:hover { background: rgba(255, 230, 170, 0.65); border-color: #8a5a22; }
+.amb-fx-btn:active { transform: translateY(1px); }
+.amb-fx-btn .ui-ico { width: 20px; height: 20px; color: #6b4518; }
+/* przyciski paska: malowane ikony motywu i ryciny w złocie */
+#notesBtn::before, #skinBtn::before, #tableBtn::before, #endBtn::before, .backBtn::before, .copyLink::before {
+  content: ""; display: inline-block; width: 18px; height: 18px; margin-right: 6px; vertical-align: -3px; background: center / contain no-repeat;
+}
+#notesBtn::before { background-image: var(--ico-quill); }
+#skinBtn::before { background-image: var(--ico-die); }
+.copyLink::before { background-image: var(--ico-mail); }
+#tableBtn::before, #endBtn::before, .backBtn::before { background: currentColor; -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; }
+#tableBtn::before { -webkit-mask-image: url("assets/stol/ikony/stol.png"); mask-image: url("assets/stol/ikony/stol.png"); color: #e8c977; }
+#endBtn::before { -webkit-mask-image: url("assets/stol/ikony/swieca.png"); mask-image: url("assets/stol/ikony/swieca.png"); }
+.backBtn::before { -webkit-mask-image: url("assets/stol/ikony/drzwi.png"); mask-image: url("assets/stol/ikony/drzwi.png"); }

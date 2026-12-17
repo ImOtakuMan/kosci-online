@@ -106,9 +106,41 @@ function tone(type, freq, at, dur, vol, endFreq) {
   o.stop(at + dur + 0.05);
 }
 
-// Szczęście: krótki, jasny akord dzwonków w górę (jak moneta rzucona na stół karczmy).
+// Krótkie nagrania z assets/stol/efekty (CC0, spis w zrodla.md): dźwięki interfejsu
+// i efekty Mistrza Gry. Grają przez ten sam suwak głośności co kości.
+const samples = new Map();
+function loadSample(name) {
+  if (!samples.has(name)) {
+    samples.set(name, fetch("assets/stol/efekty/" + name + ".mp3")
+      .then((r) => { if (!r.ok) throw new Error(name); return r.arrayBuffer(); })
+      .then((b) => actx.decodeAudioData(b))
+      .catch((e) => { samples.delete(name); throw e; }));
+  }
+  return samples.get(name);
+}
+
+export function playSample(name, vol = 1, { force = false } = {}) {
+  ensureAudio();
+  if (!actx || actx.state !== "running" || (!settings.sound && !force)) return Promise.resolve(false);
+  return loadSample(name).then((buf) => {
+    const src = actx.createBufferSource();
+    src.buffer = buf;
+    const g = actx.createGain();
+    g.gain.value = vol;
+    src.connect(g).connect(master);
+    src.start();
+    return true;
+  }).catch(() => false);
+}
+
+// Dźwięki interfejsu: kartka przy otwieraniu karty i notatek, dzwonek przy dołączeniu gracza.
+export const pageSound = () => playSample("strona", 0.45);
+export const joinSound = () => playSample("dzwonek", 0.35);
+
+// Szczęście: krótki, jasny akord dzwonków w górę i moneta rzucona na stół karczmy.
 export function luckySound() {
   if (!ready()) return;
+  playSample("moneta", 0.55);
   const t = actx.currentTime + 0.02;
   [659.3, 830.6, 987.8, 1318.5].forEach((f, i) => {
     tone("triangle", f, t + i * 0.08, 1.2, 0.11);

@@ -41,6 +41,12 @@ export function crownSVG() {
 }
 
 // Menu przy elemencie (np. portrecie): items = [{ label, onclick, danger }]
+// Ikona z assets/stol/ikony: malowane (kolorowe) jako obrazek, ryciny jako maska w kolorze tekstu.
+const PAINTED = new Set(["list", "ustawienia", "kosc", "ksiega", "pioro", "korona", "zwoj", "klepsydra"]);
+export function ico(name, cls = "") {
+  return h("span", { class: "ui-ico" + (PAINTED.has(name) ? " painted" : "") + (cls ? " " + cls : ""), style: "--ico:url('assets/stol/ikony/" + name + ".png')", "aria-hidden": "true" });
+}
+
 export function popMenu(anchor, items) {
   closeMenu();
   const menu = h("div", { class: "pop-menu", role: "menu" },
@@ -49,7 +55,7 @@ export function popMenu(anchor, items) {
       role: "menuitem",
       class: it.danger ? "danger" : "",
       onclick: () => { closeMenu(); it.onclick(); },
-    }, it.label)));
+    }, it.icon ? ico(it.icon) : null, it.label)));
   document.body.append(menu);
   const r = anchor.getBoundingClientRect();
   const mw = menu.offsetWidth, mh = menu.offsetHeight;

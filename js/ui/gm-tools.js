@@ -135,11 +135,11 @@ const NOTE_SECTIONS = [["campaign", "Kampania"], ["npcs", "Postacie niezależne"
 const PLAYER_SECTIONS = [["journal", "Dziennik"], ["npcs", "Postacie"], ["places", "Miejsca"], ["quests", "Zadania i tropy"]];
 
 export function openGmNotes(fb, session) {
-  openNotes(fb, { id: "gm-notes", title: "Notatki Mistrza Gry", path: session.path + "/gmNotes", sections: NOTE_SECTIONS, hint: "zapiski widoczne tylko dla Mistrza Gry", denied: "Brak dostępu (notatki widzi tylko Mistrz Gry)." });
+  openNotes(fb, { id: "gm-notes", title: "Notatki Mistrza Gry", icon: "ksiega", path: session.path + "/gmNotes", sections: NOTE_SECTIONS, hint: "zapiski widoczne tylko dla Mistrza Gry", denied: "Brak dostępu (notatki widzi tylko Mistrz Gry)." });
 }
 
 export function openPlayerNotes(fb, session) {
-  openNotes(fb, { id: "my-notes", title: "Moje notatki", path: "users/" + fb.uid + "/notes/" + session.code, sections: PLAYER_SECTIONS, hint: "Twoje prywatne zapiski z tej kampanii (nikt inny ich nie widzi)", denied: "Nie udało się wczytać notatek." });
+  openNotes(fb, { id: "my-notes", title: "Moje notatki", icon: "pioro", path: "users/" + fb.uid + "/notes/" + session.code, sections: PLAYER_SECTIONS, hint: "Twoje prywatne zapiski z tej kampanii (nikt inny ich nie widzi)", denied: "Nie udało się wczytać notatek." });
 }
 
 function openNotes(fb, o) {
@@ -172,7 +172,7 @@ function openNotes(fb, o) {
   };
   renderTabs();
   openWindow({
-    id: o.id, title: o.title, width: 620, height: 520,
+    id: o.id, title: o.title, icon: o.icon, width: 620, height: 520,
     body: h("div", { class: "gm-notes" }, tabs, body, status),
     onClose: () => { if (unsub) unsub(); },
   });

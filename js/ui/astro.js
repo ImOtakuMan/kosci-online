@@ -122,7 +122,7 @@ export function openAstro(fb, session) {
 
   const unsubs = [];
   const win = openWindow({
-    id: "astro", title: "Znaki gwiezdne", body, width: 620, height: 640,
+    id: "astro", title: "Znaki gwiezdne", icon: "noc", body, width: 620, height: 640,
     onClose: () => { unsubs.forEach((u) => u()); session.removeEventListener("change", renderRole); },
   });
 

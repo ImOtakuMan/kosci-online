@@ -1,7 +1,8 @@
 // Nastroje dźwiękowe stołu: Mistrz Gry włącza do dwóch pętli (np. karczma i deszcz), a każda
 // przeglądarka sama odtwarza je z plików strony. W bazie jest tylko lobbies/{kod}/ambient:
 // { a: { id, vol }, b: { id, vol } }. Gracz ma własną głośność i wyciszenie w localStorage „kosci.ambient”.
-// Nagrania: Freesound, licencja CC0 (spis w assets/stol/nastroje/zrodla.md).
+// Nagrania: Freesound, licencja CC0 (spis w assets/stol/nastroje/zrodla.md i assets/stol/efekty/zrodla.md).
+// Efekty jednorazowe Mistrza Gry grają przez tę samą głośność i wyciszenie co nastroje.
 
 export const AMBIENCES = [
   { id: "karczma", name: "Karczma", hint: "gwar i śmiechy przy kolacji" },
@@ -14,7 +15,25 @@ export const AMBIENCES = [
   { id: "lochy", name: "Lochy i kanały", hint: "kapiąca woda w ciemności" },
   { id: "wiatr", name: "Wycie wiatru", hint: "wiatr nad cmentarzem nocą" },
   { id: "groza", name: "Groza", hint: "posępny, niepokojący pomruk" },
+  { id: "rzeka", name: "Rzeka", hint: "szum płynącej wody" },
+  { id: "port", name: "Port", hint: "fale i mewy w przystani" },
+  { id: "kuznia", name: "Kuźnia", hint: "piec, młot i kowadło" },
+  { id: "woz", name: "Podróż wozem", hint: "skrzypiące drewniane koła" },
+  { id: "kruki", name: "Kruki", hint: "krakanie w koronach drzew" },
+  { id: "bitwa", name: "Zgiełk bitwy", hint: "szczęk mieczy" },
+  { id: "chor", name: "Chór", hint: "chorał i organy w świątyni" },
+  { id: "targ", name: "Targ", hint: "gwar straganów" },
 ];
+// Efekty jednorazowe Mistrza Gry: grają raz u wszystkich (lobbies/{kod}/sfx = { id, ts }).
+export const EFFECTS = [
+  { id: "grzmot", name: "Grzmot" },
+  { id: "wilk", name: "Wycie wilka" },
+  { id: "pukanie", name: "Pukanie" },
+  { id: "krzyk", name: "Krzyk" },
+  { id: "kon", name: "Rżenie konia" },
+  { id: "drzwi", name: "Skrzypienie drzwi" },
+];
+export const effect = (id) => EFFECTS.find((x) => x.id === id) || null;
 export const SLOTS = ["a", "b"];
 export const ambience = (id) => AMBIENCES.find((x) => x.id === id) || null;
 
@@ -135,8 +154,27 @@ export function createAmbient({ onNeedGesture } = {}) {
   document.addEventListener("pointerdown", unlock, true);
   document.addEventListener("keydown", unlock, true);
 
+  const effects = new Map();
+  async function playEffect(id) {
+    if (!effect(id)) return;
+    const c = audio();
+    if (c.state === "suspended") { try { await c.resume(); } catch { /* czeka na kliknięcie */ } }
+    if (c.state !== "running") return;
+    if (!effects.has(id)) {
+      effects.set(id, fetch("assets/stol/efekty/" + id + ".mp3").then((r) => r.arrayBuffer()).then((b) => c.decodeAudioData(b))
+        .catch((e) => { effects.delete(id); throw e; }));
+    }
+    const buf = await effects.get(id).catch(() => null);
+    if (!buf) return;
+    const src = c.createBufferSource();
+    src.buffer = buf;
+    src.connect(master);
+    src.start();
+  }
+
   return {
     set(state) { wanted = state || {}; return sync(); },
+    playEffect,
     unlock: () => sync(),
     get prefs() { return { ...prefs }; },
     setPrefs(patch) {

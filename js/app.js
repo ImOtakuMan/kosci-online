@@ -9,9 +9,9 @@ import { RollService } from "./rolls.js";
 import { Table } from "./table.js";
 import { TABLES, tableById, paintTable, textureReady, loadTexture } from "./tables.js";
 import { system } from "./systems/index.js";
-import { ensureAudio, getSettings, setSettings, luckySound, unluckySound, messageSound, turnSound } from "./sound.js";
+import { ensureAudio, getSettings, setSettings, luckySound, unluckySound, messageSound, turnSound, pageSound, joinSound } from "./sound.js";
 import { portraitURL } from "./portraits.js";
-import { h, $, toast, confirmBox, popMenu, crownSVG } from "./ui/dom.js";
+import { h, $, toast, confirmBox, popMenu, crownSVG, ico } from "./ui/dom.js";
 import { askCharacter, charTile } from "./ui/character.js";
 import { playerCard, sortedMembers, setPlayerActions } from "./ui/players.js";
 import { createTray } from "./ui/tray.js";
@@ -415,6 +415,16 @@ function wireSession() {
     ambient.set(e.detail);
     renderAmbient();
   });
+  s.addEventListener("sfx", (e) => {
+    // efekt gra tylko świeżo zlecony (stary zapis z bazy po wejściu do kampanii pomijamy);
+    // u Mistrza Gry baza zgłasza zapis dwa razy (czas szacowany, potem z serwera), więc ten sam efekt
+    // w ciągu 2 s gra tylko raz
+    if (s !== session || !e.detail || fb.serverNow() - (e.detail.ts || 0) > 8000) return;
+    const now = performance.now();
+    if (e.detail.id === lastSfx.id && now - lastSfx.at < 2000) return;
+    lastSfx = { id: e.detail.id, at: now };
+    ambient.playEffect(e.detail.id);
+  });
   s.addEventListener("requests", () => { if (s === session) { renderRequests(); refreshGroupSummaries(); } });
   s.addEventListener("kicked", () => {
     if (s !== session) return;
@@ -594,13 +604,14 @@ function openSheetWindow(uid) {
   if (!m || m.noChar) return;
   const id = "sheet-" + uid;
   if (getWindow(id)) { getWindow(id).restore(); return; }
+  pageSound();
   const store = new SheetStore(fb, session.sheetPath(uid), {
     onName: (name) => { if (uid === session.uid) session.updateMe({ char: name }); },
   });
   const holder = h("div", { class: "sheet-holder" }, h("p", { class: "muted", text: "Wczytuję kartę…" }));
   const win = openWindow({
     id,
-    title: "Karta: " + (m.char || m.player),
+    title: "Karta: " + (m.char || m.player), icon: "ksiega",
     body: holder,
     width: 900,
     height: 700,
@@ -638,7 +649,7 @@ async function openLibrarySheet(id) {
   const holder = h("div", { class: "sheet-holder" });
   let sheet = null;
   let unsub = null;
-  const win = openWindow({ id: "lib-" + id, title: "Postać: " + c.name, body: holder, width: 900, height: 700, onClose: () => { if (unsub) unsub(); if (view === "landing") renderLibrary(); } });
+  const win = openWindow({ id: "lib-" + id, title: "Postać: " + c.name, icon: "zwoj", body: holder, width: 900, height: 700, onClose: () => { if (unsub) unsub(); if (view === "landing") renderLibrary(); } });
   unsub = store.subscribe((rec) => {
     if (!rec) { win.close(); return; }
     if (!sheet) {
@@ -731,7 +742,7 @@ async function rerollTest(roll) {
     await doTest({ label: t.label, key: t.key, value: t.base }, o, req, { rr: roll.id, fortune: useFortune });
   };
   dlg.append(
-    h("h2", { text: "Przerzut" }),
+    h("h2", {}, ico("kosc"), "Przerzut"),
     h("p", {}, h("b", { text: t.label }), " — poprzednio " + String(r.roll).padStart(2, "0") + " przeciw " + roll.skill + ": " + W.OUTCOME_TEXT[r.outcome].toLowerCase() + " " + W.slText(r) + " PS."),
     h("p", { class: "muted", text: "Poprzedni wynik zostaje w kronice. Zasady 4 ed.: Punkt Szczęścia pozwala przerzucić nieudany test." }),
     h("div", { class: "row end wrap" },
@@ -1027,6 +1038,7 @@ function startOpposedTest() {
 
 let table = null;
 let starOverlay = null;
+let lastSfx = { id: "", at: 0 };
 let lastStarSeen; // numer znaku przy ostatnim zdarzeniu (undefined = jeszcze nie wczytany)
 let lastLockState; // wynik session.rollBlocked() przy ostatnim odświeżeniu
 let trayApi = null;
@@ -1237,14 +1249,14 @@ function openWoundsDialog(uid, m) {
     wounds.setCur(uid, cur + sign * n).catch((e) => toast("Nie zapisano: " + e.message, "err"));
   };
   const dlg = h("dialog", { class: "parchment-dialog wounds-dialog" },
-    h("h2", { text: "Żywotność: " + (m.char || m.player) }),
+    h("h2", {}, ico("serce"), h("span", { class: "hp-title", text: "Żywotność: " + (m.char || m.player) })),
     h("p", { class: "muted", text: "Maksimum " + i.max + " (z karty postaci). Bonus Wytrzymałości " + i.BWt + "." }),
     h("div", { class: "row" }, amt,
       h("button", { type: "button", class: "btn danger", onclick: () => apply(-1) }, "− Rany"),
       h("button", { type: "button", class: "btn", onclick: () => apply(1) }, "+ Leczenie"),
       h("button", { type: "button", class: "btn ghost", onclick: () => wounds.setCur(uid, i.max).catch(() => {}) }, "Pełna")),
     h("div", { class: "row end" }, h("button", { type: "button", class: "btn primary", onclick: () => dlg.close() }, "Gotowe")));
-  const upd = () => { const x = wounds && wounds.get(uid); if (x) dlg.querySelector("h2").textContent = "Żywotność: " + (m.char || m.player) + " — " + x.cur + " / " + x.max; };
+  const upd = () => { const x = wounds && wounds.get(uid); if (x) dlg.querySelector(".hp-title").textContent = "Żywotność: " + (m.char || m.player) + " — " + x.cur + " / " + x.max; };
   wounds.addEventListener("change", upd);
   dlg.addEventListener("close", () => { if (wounds) wounds.removeEventListener("change", upd); dlg.remove(); });
   document.body.append(dlg);
@@ -1283,7 +1295,9 @@ function trackSystem() {
   if (!session || !comms) return;
   const now = Object.keys(session.members);
   if (lastMembers) {
-    for (const u of now) if (!lastMembers.has(u)) comms.system("Dołącza: " + nameOf(session.members[u]) + ".", "join");
+    let joined = false;
+    for (const u of now) if (!lastMembers.has(u)) { comms.system("Dołącza: " + nameOf(session.members[u]) + ".", "join"); joined = true; }
+    if (joined) joinSound();
     for (const [u, name] of lastMembers) if (!session.members[u]) comms.system("Opuszcza kampanię: " + (name || "gracz") + ".", "leave");
   }
   lastMembers = new Map(now.map((u) => [u, nameOf(session.members[u])]));
@@ -1309,7 +1323,7 @@ function openSettings() {
   };
   [sound, vol, inten, shake].forEach((el) => el.addEventListener("input", apply));
   const dlg = h("dialog", { class: "parchment-dialog settings-dialog" },
-    h("h2", { text: "Dźwięk i efekty" }),
+    h("h2", {}, ico("ustawienia"), "Dźwięk i efekty"),
     h("label", { class: "check" }, sound, " Dźwięk"),
     h("label", { class: "range-row" }, h("span", { text: "Głośność" }), vol, volOut),
     h("label", { class: "range-row" }, h("span", { text: "Siła efektów Szczęścia i Pecha" }), inten, intOut),
@@ -1345,7 +1359,7 @@ $("endBtn").addEventListener("click", async () => {
   session.endSession().catch((e) => toast(e.message, "err"));
 });
 
-$("notesBtn").addEventListener("click", () => { if (session) openPlayerNotes(fb, session); });
+$("notesBtn").addEventListener("click", () => { if (session) { pageSound(); openPlayerNotes(fb, session); } });
 $("sheetBtn").addEventListener("click", (e) => {
   if (!session) return;
   const withChars = sortedMembers(session).filter(([, m]) => !m.noChar);
@@ -1383,16 +1397,16 @@ function renderAmbient() {
 $("gmToolsBtn").addEventListener("click", (e) => {
   if (!session || !session.isGM) return;
   popMenu(e.currentTarget, [
-    { label: "Test grupowy…", onclick: startGroupTest },
-    { label: "Test przeciwstawny…", onclick: startOpposedTest },
-    { label: "Wiadomość do kilku graczy…", onclick: () => comms && comms.compose([]) },
-    { label: "Notatki Mistrza Gry", onclick: () => openGmNotes(fb, session) },
+    { label: "Test grupowy…", icon: "druzyna", onclick: startGroupTest },
+    { label: "Test przeciwstawny…", icon: "szala", onclick: startOpposedTest },
+    { label: "Wiadomość do kilku graczy…", icon: "list", onclick: () => comms && comms.compose([]) },
+    { label: "Notatki Mistrza Gry", icon: "ksiega", onclick: () => { pageSound(); openGmNotes(fb, session); } },
   ]);
 });
 
 $("tableBtn").addEventListener("click", () => {
   const dlg = h("dialog", { class: "parchment-dialog" });
-  dlg.append(h("h2", { text: "Wygląd stołu" }), h("p", { class: "muted", text: "Widzą go wszyscy gracze. Zmieniać może tylko Mistrz Gry." }),
+  dlg.append(h("h2", {}, ico("stol"), "Wygląd stołu"), h("p", { class: "muted", text: "Widzą go wszyscy gracze. Zmieniać może tylko Mistrz Gry." }),
     tablePicker(() => dlg.close()),
     h("div", { class: "row end" }, h("button", { type: "button", class: "btn", onclick: () => dlg.close() }, "Zamknij")));
   dlg.addEventListener("close", () => dlg.remove());
