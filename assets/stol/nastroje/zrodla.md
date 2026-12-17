@@ -14,5 +14,13 @@ Wszystkie nagrania pochodzą z Freesound (freesound.org) i mają licencję Creat
 | lochy.mp3 | Water Dripping in Cave.wav | Sclolex | 177958 |
 | wiatr.mp3 | Halloween - Graveyard At Night Howling Wind | mistersherlock | 159509 |
 | groza.mp3 | terror ambience.mp3 | burning-mir | 155142 |
+| rzeka.mp3 | Stream River Water Up Close | jackthemurray | 433589 |
+| port.mp3 | harbour, seagulls-48k.wav | Further_Roman | 208074 |
+| kuznia.mp3 | Blacksmith Workshop.WAV | thefilmbakery | 137836 |
+| woz.mp3 | G52-05-Ox Cart.wav | craigsmith | 437078 |
+| kruki.mp3 | Crows | Dave_Girtsman | 353432 |
+| bitwa.mp3 | SwordBattle2.wav | freefire66 | 175951 |
+| chor.mp3 | Gregorian choir & organ in Rome | tullio | 780488 |
+| targ.mp3 | Market Walk.mp3 | alchemical | 23244 |
 
 Nowy nastrój: plik `<id>.mp3` w tym folderze i wpis w `AMBIENCES` w `js/ambient.js`.
