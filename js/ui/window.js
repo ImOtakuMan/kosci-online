@@ -1,7 +1,7 @@
 // Okno pływające nad stołem: przeciąganie za pasek, zmiana rozmiaru za róg,
 // minimalizacja do paska na dole ekranu i zamykanie. Nie blokuje gry pod spodem.
 
-import { h } from "./dom.js";
+import { h, ico } from "./dom.js";
 
 const open = new Map(); // id → api
 let z = 50;
@@ -11,7 +11,7 @@ const dock = () => {
   return d;
 };
 
-// opts: { id, title, body (Node), width, height, onClose }
+// opts: { id, title, icon (nazwa z assets/stol/ikony), body (Node), width, height, onClose }
 export function openWindow(opts) {
   if (open.has(opts.id)) {
     const w = open.get(opts.id);
@@ -22,7 +22,7 @@ export function openWindow(opts) {
   const titleEl = h("span", { class: "win-title", text: opts.title });
   const minBtn = h("button", { type: "button", class: "win-btn", title: "Zminimalizuj" }, "–");
   const closeBtn = h("button", { type: "button", class: "win-btn", title: "Zamknij" }, "✕");
-  const bar = h("div", { class: "win-bar" }, titleEl, h("span", { class: "win-tools" }, minBtn, closeBtn));
+  const bar = h("div", { class: "win-bar" }, opts.icon ? ico(opts.icon, "win-ico") : null, titleEl, h("span", { class: "win-tools" }, minBtn, closeBtn));
   const body = h("div", { class: "win-body" }, opts.body);
   const el = h("section", { class: "win parchment", role: "dialog", "aria-label": opts.title }, bar, body);
   const n = open.size;

@@ -1,14 +1,21 @@
 // Okno „Nastroje”: Mistrz Gry włącza do dwóch pętli i ustawia ich głośność dla stołu,
 // a każdy (też gracz) ustawia tu swoją głośność i wyciszenie.
-import { h, toast } from "./dom.js";
+import { h, toast, ico } from "./dom.js";
 import { openWindow, getWindow } from "./window.js";
-import { AMBIENCES, SLOTS, ambience } from "../ambient.js";
+import { AMBIENCES, EFFECTS, SLOTS, ambience } from "../ambient.js";
+
+const icon = (id) => ico(id);
 
 export function openAmbientPanel(session, engine) {
   const existing = getWindow("ambient");
   if (existing) { existing.restore(); return existing; }
 
   const tiles = h("div", { class: "amb-grid" });
+  const fx = h("div", { class: "amb-fx" }, ...EFFECTS.map((e) => h("button", {
+    type: "button", class: "amb-fx-btn", title: "Zagraj raz wszystkim: " + e.name,
+    onclick: () => session.playSfx(e.id).catch((err) => toast("Nie udało się: " + err.message, "err")),
+  }, icon(e.id), h("span", { text: e.name }))));
+  const fxBox = h("div", { class: "amb-fx-box" }, h("h4", { class: "amb-h", text: "Efekty jednorazowe" }), fx);
   const mixer = h("div", { class: "amb-mixer" });
   const status = h("p", { class: "muted small amb-status" });
   const silence = h("button", { type: "button", class: "btn ghost", onclick: () => save({}) }, "Cisza");
@@ -44,11 +51,12 @@ export function openAmbientPanel(session, engine) {
       ? "Gra: " + active.map((k) => ambience(s[k].id).name).join(" + ") + "."
       : "Przy stole panuje cisza.";
     tiles.hidden = !gm;
+    fxBox.hidden = !gm;
     silence.hidden = !gm || !active.length;
     tiles.replaceChildren(...AMBIENCES.map((a) => {
       const on = active.some((k) => s[k].id === a.id);
       return h("button", { type: "button", class: "amb-tile" + (on ? " on" : ""), title: a.hint, onclick: () => toggle(a.id) },
-        h("span", { class: "amb-name", text: a.name }), h("small", { class: "amb-hint", text: a.hint }));
+        icon(a.id), h("span", { class: "amb-name", text: a.name }), h("small", { class: "amb-hint", text: a.hint }));
     }));
     mixer.hidden = !gm || !active.length;
     mixer.replaceChildren(...active.map((k) => {
@@ -64,12 +72,12 @@ export function openAmbientPanel(session, engine) {
   const body = h("div", { class: "amb-panel" },
     status,
     h("p", { class: "muted small amb-gm-hint", text: "Kliknij nastrój, żeby włączyć go wszystkim przy stole. Naraz grają najwyżej dwa (np. Karczma i Deszcz)." }),
-    tiles, mixer, h("div", { class: "row" }, silence), h("hr"), mine);
+    tiles, mixer, h("div", { class: "row" }, silence), fxBox, h("hr"), mine);
   const hint = body.querySelector(".amb-gm-hint");
 
   const onChange = () => { render(); hint.hidden = !session.isGM; };
   const win = openWindow({
-    id: "ambient", title: "Nastroje", body, width: 560, height: 480,
+    id: "ambient", title: "Nastroje", icon: "dzwon", body, width: 600, height: 640,
     onClose: () => { session.removeEventListener("ambient", onChange); session.removeEventListener("change", onChange); },
   });
   session.addEventListener("ambient", onChange);

@@ -120,6 +120,7 @@ export class Session extends EventTarget {
     on("locks", (s) => { this.locks = s.val() || {}; this.emit("change"); });
     on("astro/cur", (s) => { this.star = s.val(); this.emit("star", this.star); });
     on("ambient", (s) => { this.ambient = s.val(); this.emit("ambient", this.ambient); });
+    on("sfx", (s) => { if (s.val()) this.emit("sfx", s.val()); });
     on("kicked/" + this.uid, (s) => { if (s.exists()) this.emit("kicked"); });
     const rq = db.query(this.ref("requests"), db.orderByChild("ts"), db.limitToLast(30));
     this.unsubs.push(db.onValue(rq, (s) => { this.requests = s.val() || {}; this.emit("requests"); }, () => {}));
@@ -185,6 +186,9 @@ export class Session extends EventTarget {
     return this.fb.db.update(this.ref("astro"), { cur: rec, ["hist/" + id]: rec });
   }
   clearStar() { return this.fb.db.set(this.ref("astro/cur"), null); }
+
+  // Efekt jednorazowy (tylko GM): każdy zapis z nowym czasem gra raz u wszystkich.
+  playSfx(id) { return this.fb.db.set(this.ref("sfx"), { id: String(id), ts: this.fb.TS() }); }
 
   // Nastroje dźwiękowe (tylko GM): { a: { id, vol }, b: { id, vol } }; pusty obiekt = cisza.
   setAmbient(state) {

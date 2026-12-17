@@ -68,14 +68,14 @@ function mailBadge(uid) {
 function openPlayerMenu(session, uid, m, anchor) {
   const items = [];
   if (actions.message && actions.canMessage(uid)) {
-    items.push({ label: "✉ Wyślij prywatną wiadomość", onclick: () => actions.message(uid) });
+    items.push({ label: "Wyślij prywatną wiadomość", icon: "list", onclick: () => actions.message(uid) });
   }
   const canSee = !m.noChar && (uid === session.uid || session.isGM);
   if (canSee && actions.openSheet) {
-    items.push({ label: uid === session.uid ? "Moja karta postaci" : "Karta postaci (edycja, zlecanie testów)", onclick: () => actions.openSheet(uid) });
+    items.push({ icon: "ksiega", label: uid === session.uid ? "Moja karta postaci" : "Karta postaci (edycja, zlecanie testów)", onclick: () => actions.openSheet(uid) });
   }
   if (!m.noChar && actions.openStatus && session.state === "session") {
-    items.push({ label: (uid === session.uid || session.isGM) ? "Stany i rany krytyczne…" : "Stany i rany krytyczne (podgląd)", onclick: () => actions.openStatus(uid, m) });
+    items.push({ icon: "bandaz", label: (uid === session.uid || session.isGM) ? "Stany i rany krytyczne…" : "Stany i rany krytyczne (podgląd)", onclick: () => actions.openStatus(uid, m) });
   }
   if (session.isGM && uid !== session.uid) {
     const locked = !!session.locks?.u?.[uid];
@@ -86,14 +86,14 @@ function openPlayerMenu(session, uid, m, anchor) {
         .catch((e) => toast(e.message, "err")),
     });
     items.push({
-      label: "Przekaż status GM",
+      label: "Przekaż status GM", icon: "korona",
       onclick: async () => {
         if (!(await confirmBox("Przekazać rolę Mistrza Gry graczowi " + m.player + "?", "Przekaż"))) return;
         session.transferGM(uid).then(() => toast("Mistrzem Gry jest teraz " + m.player)).catch((e) => toast(e.message, "err"));
       },
     });
     items.push({
-      label: "Usuń z kampanii",
+      label: "Usuń z kampanii", icon: "drzwi",
       danger: true,
       onclick: async () => {
         if (!(await confirmBox("Usunąć " + m.player + " z kampanii? Nie da się już wrócić tym zaproszeniem.", "Usuń"))) return;
@@ -103,7 +103,7 @@ function openPlayerMenu(session, uid, m, anchor) {
   }
   if (!session.isGM && uid === session.meta?.gm && session.canClaimGM()) {
     items.push({
-      label: "Przejmij rolę GM (GM nieobecny)",
+      label: "Przejmij rolę GM (GM nieobecny)", icon: "korona",
       onclick: () => session.claimGM().then(() => toast("Masz teraz rolę Mistrza Gry")).catch(() => toast("Nie udało się przejąć roli", "err")),
     });
   }
