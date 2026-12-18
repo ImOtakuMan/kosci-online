@@ -33,7 +33,7 @@ function loadImg(src) {
 function buildMasks(img, sign, W, H) {
   const groups = [];
   const mk = () => { const c = document.createElement("canvas"); c.width = W; c.height = H; return [c, c.getContext("2d")]; };
-  const cx = W / 2, cy = H * 0.38, R = W * 0.46;
+  const cx = W / 2, cy = H * 0.405, R = W * 0.46; // zapas nad gwiazdką na szczycie, żeby jej nie przycinało
 
   const [c1, g1] = mk();
   const S = W * 0.6;
@@ -171,8 +171,6 @@ class SideBurn {
     for (let i = 0; i < Math.min(28, core.length / 150); i++) this.specks.push({ p: core[(Math.random() * core.length) | 0], ph: Math.random() * 6.28, sp: 0.8 + Math.random() * 1.8 });
     this.glow = document.createElement("canvas");
     this.glow.width = W; this.glow.height = H;
-    this.core = document.createElement("canvas"); // żar w samych rowkach
-    this.core.width = W; this.core.height = H;
     this.wave = document.createElement("canvas"); // fala światła biegnąca po liniach
     this.wave.width = W; this.wave.height = H;
     this.sparks = [];
@@ -236,13 +234,6 @@ class SideBurn {
     gl.fillStyle = "rgb(255, 120, 30)";
     gl.fillRect(0, 0, W, H);
     gl.globalCompositeOperation = "source-over";
-    const co = this.core.getContext("2d");
-    co.clearRect(0, 0, W, H);
-    co.drawImage(this.char, 0, 0); // bez rozmycia: żarzą się same, ostre linie
-    co.globalCompositeOperation = "source-in";
-    co.fillStyle = "rgb(255, 150, 55)";
-    co.fillRect(0, 0, W, H);
-    co.globalCompositeOperation = "source-over";
   }
 
   // Po wypaleniu co WAVE_EVERY sekund jasna fala przebiega po liniach w kolejności wypalania.
@@ -268,12 +259,8 @@ class SideBurn {
     }
     wg.putImageData(img, 0, 0);
     const fade = Math.min(1, ph * 6, (1 - ph) * 6);
-    g.globalAlpha = 0.8 * Math.max(0, fade);
-    g.drawImage(this.wave, 0, 0);
-    g.globalAlpha = 0.35 * Math.max(0, fade);
-    g.filter = "blur(" + Math.max(2, W * 0.008) + "px)";
-    g.drawImage(this.wave, 0, 0);
-    g.filter = "none";
+    g.globalAlpha = 0.85 * Math.max(0, fade);
+    g.drawImage(this.wave, 0, 0); // bez rozmycia, żeby nie zamazać rysunku
   }
 
   renderEmber(t, done) {
@@ -314,21 +301,12 @@ class SideBurn {
     this.particles(g, t);
     // rowki tlą się słabym, pulsującym żarem
     g.globalCompositeOperation = "lighter";
-    // po wypaleniu poświata narasta: aureola wokół znaku i żar w rowkach, oddychające powoli
+    // Rozmyta poświata tylko podczas wypalania; potem gaśnie, żeby znak był ostry.
+    // Wypalony znak ożywia jedynie fala żaru biegnąca co jakiś czas po liniach.
     const lit = Math.min(1, Math.max(0, (t - data.end - 0.6) / 2.5));
-    const breath = 0.5 + 0.5 * Math.sin(t * 0.9) * 0.8 + 0.1 * Math.sin(t * 3.3);
-    // rozmyte warstwy są słabe, żeby nie zamazywały rysunku; jasność dają ostre linie
-    g.globalAlpha = 0.14 + 0.06 * Math.sin(t * 1.3) + lit * (0.06 + 0.06 * breath);
-    g.drawImage(this.glow, 0, 0);
-    if (lit > 0) {
-      g.filter = "blur(" + Math.max(6, W * 0.045) + "px)";
-      g.globalAlpha = lit * (0.08 + 0.07 * breath);
-      g.drawImage(this.glow, 0, 0);
-      g.filter = "none";
-      g.globalAlpha = lit * (0.45 + 0.25 * breath);
-      g.drawImage(this.core, 0, 0);
-      if (this.waveOn(t)) this.drawWave(g, t);
-    }
+    const warm = (0.22 + 0.1 * Math.sin(t * 1.3)) * (1 - lit);
+    if (warm > 0.005) { g.globalAlpha = warm; g.drawImage(this.glow, 0, 0); }
+    if (lit > 0 && this.waveOn(t)) this.drawWave(g, t);
     g.globalAlpha = 1;
     const cool = Math.min(1, Math.max(0, (t - 2) / 4));
     for (const s of this.specks) {
