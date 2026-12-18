@@ -566,3 +566,46 @@ dialog h2 .ui-ico, dialog h3 .ui-ico, .parchment-dialog h2 .ui-ico { margin-righ
 .amb-note { grid-row: span 2; width: 30px; height: 30px; display: grid; place-items: center; font-size: 24px; color: #6b4518; }
 .amb-tile.on .amb-note { color: #ffe2a0; }
 .amb-empty { font-style: italic; }
+
+/* ---------- czary (okno dla postaci z polem „Mag”) ---------- */
+.spells { display: grid; gap: 8px; color: #3a2410; }
+.sp-skills { display: flex; flex-wrap: wrap; gap: 6px 18px; font-family: var(--caps); }
+.sp-skill b { font-size: 1.15em; color: #5a2d0c; }
+.sp-skill.missing { color: #8a2a1a; font-style: italic; }
+.sp-help { margin: 0; font-size: 13px; color: #7a3a1a; }
+.sp-mode { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sp-chanbar {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 10px; border-radius: 6px;
+  background: linear-gradient(90deg, rgba(70, 50, 110, 0.18), rgba(70, 50, 110, 0.05)); border: 1px solid rgba(80, 55, 130, 0.4);
+}
+.sp-chanbar > span { flex: 1 1 auto; }
+.sp-sec { margin: 6px 0 0; font-family: var(--caps); font-size: 15px; color: #5a3a1a; border-bottom: 1px solid rgba(110, 70, 30, 0.3); }
+.sp-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.sp-card {
+  display: grid; gap: 4px; padding: 8px 10px; border-radius: 6px;
+  background: rgba(255, 244, 215, 0.55); border: 1px solid rgba(110, 70, 30, 0.3);
+}
+.sp-card.charged { border-color: rgba(90, 60, 150, 0.6); box-shadow: inset 0 0 0 1px rgba(90, 60, 150, 0.25); }
+.sp-top { display: flex; align-items: baseline; gap: 10px; }
+.sp-name { flex: 1 1 auto; font-family: var(--caps); font-size: 15px; }
+.sp-cn { font-family: var(--caps); white-space: nowrap; }
+.sp-cn b { font-size: 1.25em; color: #5a2d0c; }
+.sp-cn-was { color: #8a6a3a; font-size: 12px; }
+.sp-meta { font-size: 12px; color: #7a5a30; }
+.sp-effect { font-size: 13px; }
+.sp-charge { font-size: 13px; color: #4a2e86; font-weight: 700; }
+.sp-ing { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; }
+.sp-ing-n b { font-size: 1.1em; }
+.sp-use { display: inline-flex; align-items: center; gap: 4px; }
+.sp-warn { color: #8a2a1a; font-style: italic; }
+.sp-btns { display: flex; gap: 6px; justify-content: flex-end; }
+.sp-btns .ui-ico { width: 16px; height: 16px; margin-right: 4px; vertical-align: -3px; }
+.spells .btn.tiny { padding: 1px 7px; font-size: 12px; min-height: 0; }
+.sp-rules { font-size: 13px; }
+.sp-rules summary { cursor: pointer; font-family: var(--caps); }
+.sp-rules ul { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 3px; }
+.rc-spell { margin: 6px 0 0; font-size: 13px; text-align: center; }
+.rc-spell.ok { color: #2f5a1a; }
+.rc-spell.manif { color: #8a1a10; font-weight: 700; }
+.s-mage { align-self: end; }
+.s-mage input { width: 20px; height: 20px; accent-color: #5a3a8a; cursor: pointer; }

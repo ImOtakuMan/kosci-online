@@ -66,10 +66,10 @@ export function difficultyOf(t) {
 }
 
 // Szczęście i Pech dla każdego rzutu k100 (także zwykłego, bez testu).
-export function luckOf(roll) {
+export function luckOf(roll, unluckyMin = RULES.unluckyMin) {
   const v = roll === 0 ? 100 : roll;
   if (v <= RULES.luckyMax) return "lucky";
-  if (v >= RULES.unluckyMin) return "unlucky";
+  if (v >= unluckyMin) return "unlucky";
   return "";
 }
 export const LUCK_TEXT = { lucky: "Szczęście!", unlucky: "Pech!" };
@@ -97,6 +97,7 @@ export function blank() {
     wealth: { zk: 0, s: 0, p: 0 },
     wounds: { hardy: 0, cur: "", max: "" },
     spells: [],
+    magic: { chanFor: "", chanSl: 0 },
     sin: 0,
     psych: "",
     corruption: "",
@@ -104,14 +105,14 @@ export function blank() {
   };
 }
 
-const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+export const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 export const list = (v) => (Array.isArray(v) ? v.filter(Boolean) : v && typeof v === "object" ? Object.keys(v).sort((a, b) => a - b).map((k) => v[k]).filter(Boolean) : []);
 
 // Uzupełnia brakujące pola (np. karta z bazy, w której puste wartości nie są zapisywane).
 export function normalize(d) {
   const b = blank();
   const out = { ...b, ...(d || {}) };
-  for (const k of ["info", "move", "basic", "fate", "xp", "amb", "party", "ap", "wealth", "wounds"]) out[k] = { ...b[k], ...((d && d[k]) || {}) };
+  for (const k of ["info", "move", "basic", "fate", "xp", "amb", "party", "ap", "wealth", "wounds", "magic"]) out[k] = { ...b[k], ...((d && d[k]) || {}) };
   out.ch = Object.fromEntries(CHARS.map(([k]) => [k, { ...b.ch[k], ...((d && d.ch && d.ch[k]) || {}) }]));
   for (const k of ["adv", "talents", "weapons", "armour", "trappings", "spells"]) out[k] = list(d && d[k]);
   return out;
@@ -197,9 +198,9 @@ export function testable(d, key) {
 //  - Poziomy Sukcesu (PS) = dziesiątki celu − dziesiątki wyniku. Wynik testu i PS to dwie różne rzeczy:
 //    0 PS bywa sukcesem (55 przeciw 52) i porażką (55 przeciw 58),
 //  - dublet (11, 22, … 99, 100) to krytyk: przy sukcesie krytyczny sukces, przy porażce krytyczna porażka.
-export function resolve(roll, target) {
+export function resolve(roll, target, unluckyMin = RULES.unluckyMin) {
   const v = roll === 0 ? 100 : roll;
-  const luck = luckOf(v);
+  const luck = luckOf(v, unluckyMin);
   let success = v <= target;
   if (luck === "lucky") success = true;
   if (luck === "unlucky") success = false;
@@ -225,4 +226,64 @@ export function slText(r) {
   if (r.sl > 0) return "+" + r.sl;
   if (r.sl < 0) return "\u2212" + -r.sl;
   return "0";
+}
+
+// ---------- magia (zasady z pliku „Rzucanie czarów”) ----------
+// Rzut na czar to test Języka Magicznego: czar działa, gdy PS ≥ PC (CN) czaru albo przy Szczęściu (01–03).
+// Splatanie Magii: każdy PS obniża PC wybranego czaru o 1 na następną próbę.
+// Pech w magii zaczyna się od 98 (nie od 97 jak w zwykłych testach).
+// Składnik (tylko czary z PC > 0) kosztuje tyle srebrnych szylingów, ile wynosi PC; zużywa się
+// przy udanym czarze albo przy Pechu (wtedy chroni przed Manifestacją Chaosu).
+export const MAGIC = { unluckyMin: 98 };
+
+export const CANTRIPS = [
+  { name: "Dźwięk", cn: 0, range: "12 m", effect: "Tworzy dowolny cichy odgłos do 12 metrów (kroki, szept, brzęk monet)." },
+  { name: "Zgaszenie", cn: 0, range: "12 m", effect: "Gasi jednym gestem mały płomień (świecę, pochodnię, latarnię) do 12 metrów." },
+  { name: "Złodziejska Dłoń", cn: 0, range: "kilka metrów", effect: "Przesuwa mały przedmiot (do 0,5 kg, np. klucz ze stołu) na odległość kilku metrów." },
+];
+
+// Umiejętności maga z listy zaawansowanych: indeks w d.adv albo -1.
+export function magicSkills(d) {
+  const find = (re) => d.adv.findIndex((s) => s && re.test(String(s.name || "")));
+  return { cast: find(/j[eę]zyk\s*magiczny|magick/i), chan: find(/splatani|channel/i) };
+}
+
+export const spellCN = (v) => Math.max(0, Math.floor(num(String(v ?? "").replace(/[^0-9]/g, ""))));
+
+// sp: { k: "cast"|"chan", cn, ch (PS ze splatania), ing (czy był składnik) }
+export function resolveSpell(roll, target, sp) {
+  const r = resolve(roll, target, MAGIC.unluckyMin);
+  if (sp.k === "chan") return { ...r, gained: r.success ? Math.max(0, r.sl) : 0 };
+  const need = Math.max(0, num(sp.cn) - num(sp.ch));
+  const cast = r.luck === "lucky" || (r.success && r.sl >= need);
+  const usesIng = num(sp.cn) > 0;
+  return {
+    ...r, need, cast,
+    extra: r.luck === "lucky",
+    ingUsed: usesIng && !!sp.ing && (cast || r.luck === "unlucky"),
+    manif: r.luck === "unlucky" && !(usesIng && sp.ing),
+    ashes: r.luck === "unlucky" && usesIng && !!sp.ing,
+  };
+}
+
+// Krótki opis wyniku czaru do kroniki i karty wyniku.
+export function spellText(s, sp) {
+  if (sp.k === "chan") return s.gained > 0 ? "zebrała moc: +" + s.gained + " PS" : "nie zebrała mocy";
+  if (s.extra) return "czar działa + ekstra efekt";
+  if (s.cast) return "czar działa";
+  if (s.manif) return "Manifestacja Chaosu!";
+  if (s.ashes) return "Pech: składnik spłonął";
+  return "czar nie wypalił";
+}
+export function spellNote(s, sp) {
+  if (sp.k === "chan") return s.gained > 0 ? "PC czaru „" + sp.n + "” niższy o " + s.gained + " przy następnej próbie." : "Splatanie nieudane, PC bez zmian.";
+  const parts = [];
+  if (s.extra) parts.push("Szczęście: czar wchodzi bez względu na PC. Dodaj ekstra efekt, np. +3 do obrażeń albo podwójny czas trwania.");
+  else if (s.cast) parts.push("Potrzeba było " + s.need + " PS.");
+  else parts.push("Za mało PS: potrzeba było " + s.need + ".");
+  if (s.ashes) parts.push("Pech: składnik spalił się na popiół i pochłonął Chaos. Bez Manifestacji.");
+  else if (s.manif) parts.push("Pech bez składnika: rzuć na tabelę Manifestacji Chaosu (rozstrzyga Mistrz Gry).");
+  else if (s.ingUsed) parts.push("Składnik zużyty.");
+  else if (num(sp.cn) > 0 && sp.ing) parts.push("Składnik zostaje w sakiewce.");
+  return parts.join(" ");
 }

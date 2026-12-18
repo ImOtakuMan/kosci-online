@@ -542,5 +542,10 @@ export function sanitizeTest(t) {
     opp: str(t.opp, 40), // test przeciwstawny
     // modyfikator trudności zapisany liczbą (stare wpisy mają tylko id trudności)
     dm: t.dm === undefined || t.dm === null || t.dm === "" ? undefined : n(t.dm),
+    // rzut na czar albo splatanie magii z okna czarów
+    spell: t.spell && typeof t.spell === "object" ? {
+      k: t.spell.k === "chan" ? "chan" : "cast", n: str(t.spell.n, 40),
+      cn: Math.max(0, Math.min(99, n(t.spell.cn))), ch: Math.max(0, Math.min(99, n(t.spell.ch))), ing: !!t.spell.ing,
+    } : undefined,
   };
 }

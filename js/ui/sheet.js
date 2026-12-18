@@ -13,7 +13,7 @@ const LIST_ROWS = {
   weapons: { name: "", cat: "", enc: 0, range: "", dmg: "", qual: "" },
   armour: { name: "", loc: "", enc: 0, ap: 0, qual: "" },
   trappings: { name: "", enc: 0 },
-  spells: { name: "", cn: "", range: "", target: "", dur: "", effect: "" },
+  spells: { name: "", cn: "", range: "", target: "", dur: "", effect: "", ing: 0 },
 };
 
 const get = (obj, path) => path.split(".").reduce((o, k) => (o == null ? o : o[k]), obj);
@@ -84,6 +84,18 @@ export function createSheet(opts) {
     return el;
   }
 
+  // Pole „Mag”: włącza graczowi okno czarów przy stole.
+  let mageIn = null;
+  function mageBox() {
+    mageIn = h("input", { type: "checkbox", class: "s-mage-in" });
+    mageIn.disabled = !editable;
+    mageIn.addEventListener("change", () => {
+      set(rec.data, "info.mage", mageIn.checked);
+      opts.onField("info.mage", mageIn.checked ? true : null);
+    });
+    return h("label", { class: "s-field s-mage", title: "Postać rzuca czary: przy stole pojawi się przycisk „Czary”" }, h("span", { text: "Mag" }), mageIn);
+  }
+
   const box = (title, ...kids) => h("section", { class: "s-box" }, h("h3", { text: title }), ...kids);
   const lab = (text, el) => h("label", { class: "s-field" }, h("span", { text }), el);
 
@@ -103,7 +115,8 @@ export function createSheet(opts) {
       lab("Wiek", field("info.age")),
       lab("Wzrost", field("info.height")),
       lab("Włosy", field("info.hair")),
-      lab("Oczy", field("info.eyes"))));
+      lab("Oczy", field("info.eyes")),
+      mageBox()));
 
   const chTable = h("table", { class: "s-ch" },
     h("thead", {}, h("tr", {}, h("th"), ...W.CHARS.map(([k, n]) => h("th", { title: n, text: k })))),
@@ -247,7 +260,7 @@ export function createSheet(opts) {
         h("div", { class: "s-row2" },
           lab("Max Obc (BS + BWt)", calc((x) => x.enc.max)),
           lab("Suma", calc((x) => x.enc.total + (x.enc.total > x.enc.max ? " — przeciążenie!" : ""), "big"))))),
-    listSection("spells", "Czary i modlitwy", [["name", "Nazwa"], ["cn", "PC"], ["range", "Zasięg"], ["target", "Cel"], ["dur", "Czas trwania"], ["effect", "Efekt", { w: "wide" }]]),
+    listSection("spells", "Czary i modlitwy", [["name", "Nazwa"], ["cn", "PC"], ["range", "Zasięg"], ["target", "Cel"], ["dur", "Czas trwania"], ["effect", "Efekt", { w: "wide" }], ["ing", "Skł.", { num: true }]]),
     h("div", { class: "s-grid2 even" },
       box("Psychologia", field("psych", { area: true })),
       box("Zepsucie i mutacje", lab("Punkty Grzechu", field("sin", { num: true })), field("corruption", { area: true }))),
@@ -293,6 +306,7 @@ export function createSheet(opts) {
       if (lists[name].len !== rec.data[name].length || !root.contains(document.activeElement)) renderList(name);
     }
     fillFields(root);
+    if (mageIn) mageIn.checked = !!rec.data.info.mage;
     refreshDerived();
   }
 

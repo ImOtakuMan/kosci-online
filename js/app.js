@@ -21,6 +21,7 @@ import { openSkinPanel } from "./ui/skin-panel.js";
 import { openWindow, getWindow, closeAllWindows } from "./ui/window.js";
 import { createSheet } from "./ui/sheet.js";
 import { openTestDialog, MODES, signed } from "./ui/test-dialog.js";
+import { openSpells } from "./ui/spells.js";
 import * as W from "./systems/wfrp4.js";
 import { Messages, nameOf } from "./messages.js";
 import { createComms } from "./ui/comms.js";
@@ -270,6 +271,7 @@ function afterJoin() {
   startComms();
   startStatusAndWounds();
   startRerollAsks();
+  startMage();
   trackSystem();
   rolls.start();
   fillCampaign();
@@ -349,6 +351,7 @@ function closeSession() {
   if (rolls) rolls.close();
   if (statuses) statuses.stop();
   stopRerollAsks();
+  stopMage();
   if (wounds) { wounds.stop(); wounds = null; }
   statuses = null;
   if (messages) messages.close();
@@ -702,6 +705,7 @@ function onSheetTest(uid, t) {
 async function doTest(t, o, req = null, extra = {}) {
   ensureAudio();
   const test = { label: t.label, key: t.key, base: t.value, diff: o.diff, dm: o.dm, mod: o.mod, target: o.target };
+  if (extra.spell) { test.spell = extra.spell; extra = { ...extra }; delete extra.spell; }
   if (req) {
     if (req.id) test.req = req.id;
     if (req.grp) test.grp = req.grp;
@@ -717,10 +721,41 @@ async function doTest(t, o, req = null, extra = {}) {
   }
 }
 
+// ---------- czary (postać z polem „Mag” na karcie) ----------
+// Przycisk „Czary” pokazuje się, gdy na własnej karcie w kampanii zaznaczone jest pole „Mag”.
+let mageUnsub = null;
+function startMage() {
+  stopMage();
+  mageUnsub = fb.db.onValue(fb.ref(session.sheetPath(session.uid) + "/data/info/mage"), (s) => {
+    const on = s.val() === true;
+    $("spellsBtn").hidden = !on;
+    if (!on && getWindow("spells")) getWindow("spells").close();
+  }, () => { $("spellsBtn").hidden = true; });
+}
+function stopMage() {
+  if (mageUnsub) mageUnsub();
+  mageUnsub = null;
+  $("spellsBtn").hidden = true;
+  if (getWindow("spells")) getWindow("spells").close();
+}
+
+// Rzut z okna czarów: zwykły test z dopiskiem test.spell. Zwraca zapisany rzut (z wynikiem), żeby
+// okno mogło policzyć skutki (składnik, zebrana moc). Tylko tryb publiczny i prywatny.
+async function rollSpellTest(t, o, spell) {
+  if (!session || view !== "session") { toast("Czary rzuca się przy stole, po rozpoczęciu sesji."); return null; }
+  const mode = o.mode === "private" ? "private" : "public";
+  const id = await doTest(t, { ...o, mode }, null, spell ? { spell } : {});
+  if (!id) return null;
+  const path = mode === "private" ? "whisper/" + session.uid + "/" + id : "rolls/" + id;
+  const snap = await fb.db.get(session.ref(path));
+  const roll = snap.val();
+  return roll && roll.dice && roll.skill ? roll : null;
+}
+
 // ---------- przerzuty ----------
 
 function canReroll(roll) {
-  return !!session && roll.uid === session.uid && known(roll) && roll.test && !roll.test.secret && roll.test.key && roll.test.key !== "npc" && !!roll.skill;
+  return !!session && roll.uid === session.uid && known(roll) && roll.test && !roll.test.secret && roll.test.key && roll.test.key !== "npc" && !roll.test.spell && !!roll.skill; // czar: skutki (składnik, moc) liczy okno czarów
 }
 
 async function rerollTest(roll) {
@@ -1383,6 +1418,11 @@ $("lockBtn").addEventListener("click", () => {
   session.setLockAll(on)
     .then(() => toast(on ? "Zablokowano rzuty graczy. Ty nadal możesz rzucać." : "Gracze mogą znowu rzucać."))
     .catch((e) => toast(e.message, "err"));
+});
+$("spellsBtn").addEventListener("click", () => {
+  if (!session) return;
+  pageSound();
+  openSpells({ store: new SheetStore(fb, session.sheetPath(session.uid)), roll: rollSpellTest, toast });
 });
 $("astroBtn").addEventListener("click", () => { if (session) openAstro(fb, session); });
 $("ambientBtn").addEventListener("click", () => { if (session) openAmbientPanel(session, ambient); });

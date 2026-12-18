@@ -19,7 +19,13 @@ export function known(roll) {
 // Wynik testu k100 (albo null, gdy to nie test albo wynik jest ukryty).
 export function testResult(roll) {
   if (!roll.skill || !known(roll)) return null;
-  return W.resolve(roll.dice[0].v, roll.skill);
+  const sp = spellOf(roll);
+  return sp ? W.resolveSpell(roll.dice[0].v, roll.skill, sp) : W.resolve(roll.dice[0].v, roll.skill);
+}
+
+// Rzut na czar albo splatanie magii (test.spell z okna czarów), inaczej null.
+export function spellOf(roll) {
+  return roll.test && !roll.test.secret && roll.test.spell ? roll.test.spell : null;
 }
 
 // Klasa koloru: success (zielony), fail (czerwony), crit (złoty), fumble (ciemnoczerwony).
@@ -35,7 +41,7 @@ export function critClass(roll) {
 // Szczęście albo Pech dla rzutu jedną k100 (test albo zwykły rzut).
 export function luckOfRoll(roll) {
   if (roll.dice.length !== 1 || roll.dice[0].s !== 100 || !Number.isFinite(roll.dice[0].v)) return "";
-  return W.luckOf(roll.dice[0].v);
+  return W.luckOf(roll.dice[0].v, spellOf(roll) ? W.MAGIC.unluckyMin : undefined);
 }
 
 export function testName(roll) {
@@ -48,6 +54,8 @@ export function testName(roll) {
 export function resultText(roll) {
   if (!known(roll)) return "?";
   const t = testResult(roll);
+  const sp = spellOf(roll);
+  if (t && sp) return W.slText(t) + " PS, " + W.spellText(t, sp);
   if (t) return W.OUTCOME_TEXT[t.outcome] + " " + W.slText(t) + " PS";
   if (roll.target) return roll.total + " sukc.";
   return String(roll.total);
@@ -87,6 +95,12 @@ export function detailRows(roll) {
   if (r) {
     rows.push(["Wynik", W.OUTCOME_TEXT[r.outcome] + (r.double ? " (dublet)" : "")]);
     rows.push(["Poziomy Sukcesu", W.slText(r)]);
+    const sp = spellOf(roll);
+    if (sp) {
+      if (sp.k !== "chan") rows.push(["PC czaru", String(sp.cn) + (sp.ch ? " − " + sp.ch + " ze splatania" : "")]);
+      rows.push(["Magia", W.spellText(r, sp)]);
+      rows.push(["", W.spellNote(r, sp)]);
+    }
   } else if (isKnown && !roll.skill) {
     rows.push(["Suma", resultText(roll)]);
   } else if (!isKnown) {
@@ -133,7 +147,8 @@ export function renderHistory(ol, rolls, { onReplay, newId }) {
 
     const total = h("div", { class: "h-total " + cls });
     if (t) {
-      total.append(h("span", { text: W.slText(t) }), h("small", { text: W.OUTCOME_TEXT[t.outcome].toLowerCase() }));
+      const sp = spellOf(roll);
+      total.append(h("span", { text: W.slText(t) }), h("small", { text: sp ? W.spellText(t, sp) : W.OUTCOME_TEXT[t.outcome].toLowerCase() }));
     } else {
       total.append(h("span", { text: isKnown ? String(roll.total) : "?" }));
       if (roll.target && isKnown) total.append(h("small", { text: "sukcesy" }));
