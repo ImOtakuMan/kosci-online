@@ -24,3 +24,20 @@ Wszystkie nagrania pochodzą z Freesound (freesound.org) i mają licencję Creat
 | targ.mp3 | Market Walk.mp3 | alchemical | 23244 |
 
 Nowy nastrój: plik `<id>.mp3` w tym folderze i wpis w `AMBIENCES` w `js/ambient.js`.
+
+## Dodane 18.12.2026
+
+Licencja Creative Commons 0 sprawdzona na stronie każdego dźwięku 18.12.2026.
+
+| Plik | Tytuł na Freesound | Autor | Numer |
+|---|---|---|---|
+| las.mp3 | Forest Birds 02 | VKProduktion | 344966 |
+| bagno.mp3 | Swamp Ambience.mp3 | RyanKingArt | 547690 |
+| jaskinia.mp3 | Drops in the small cave | Selector | 402929 |
+| swiatynia.mp3 | AMBPubl_Lichfield Catherdral, Interior | JW_Audio | 841923 |
+| cmentarz.mp3 | Halloween - Graveyard At Night Howling Wind | mistersherlock | 159509 |
+| zamiec.mp3 | Blizzard Sounds in New York State | River_flowers | 720876 |
+| kanaly.mp3 | Sound Walk - Sewer:Drain.wav | JennaW_ksc | 537710 |
+| morze.mp3 | Ocean_coast_04_092025_0659AM | YevgVerh | 827530 |
+| pozar.mp3 | Fire burning loop | HenKonen | 757203 |
+| statek.mp3 | ship_creak.mp3 | Walter_Odington | 31574 |

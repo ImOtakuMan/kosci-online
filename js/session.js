@@ -193,7 +193,7 @@ export class Session extends EventTarget {
   // Nastroje dźwiękowe (tylko GM): { a: { id, vol }, b: { id, vol } }; pusty obiekt = cisza.
   setAmbient(state) {
     const clean = {};
-    for (const k of ["a", "b"]) {
+    for (const k of ["a", "b", "m"]) { // m: muzyka
       const s = state && state[k];
       if (s && s.id) clean[k] = { id: String(s.id), vol: Math.round(Math.max(0, Math.min(1, Number(s.vol) || 0)) * 100) / 100 };
     }
