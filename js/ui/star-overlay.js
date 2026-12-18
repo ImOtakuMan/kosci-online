@@ -238,9 +238,7 @@ class SideBurn {
     gl.globalCompositeOperation = "source-over";
     const co = this.core.getContext("2d");
     co.clearRect(0, 0, W, H);
-    co.filter = "blur(" + Math.max(0.6, W * 0.003) + "px)";
-    co.drawImage(this.char, 0, 0);
-    co.filter = "none";
+    co.drawImage(this.char, 0, 0); // bez rozmycia: żarzą się same, ostre linie
     co.globalCompositeOperation = "source-in";
     co.fillStyle = "rgb(255, 150, 55)";
     co.fillRect(0, 0, W, H);
@@ -270,9 +268,10 @@ class SideBurn {
     }
     wg.putImageData(img, 0, 0);
     const fade = Math.min(1, ph * 6, (1 - ph) * 6);
-    g.globalAlpha = 0.75 * Math.max(0, fade);
+    g.globalAlpha = 0.8 * Math.max(0, fade);
     g.drawImage(this.wave, 0, 0);
-    g.filter = "blur(" + Math.max(2, W * 0.012) + "px)";
+    g.globalAlpha = 0.35 * Math.max(0, fade);
+    g.filter = "blur(" + Math.max(2, W * 0.008) + "px)";
     g.drawImage(this.wave, 0, 0);
     g.filter = "none";
   }
@@ -318,14 +317,15 @@ class SideBurn {
     // po wypaleniu poświata narasta: aureola wokół znaku i żar w rowkach, oddychające powoli
     const lit = Math.min(1, Math.max(0, (t - data.end - 0.6) / 2.5));
     const breath = 0.5 + 0.5 * Math.sin(t * 0.9) * 0.8 + 0.1 * Math.sin(t * 3.3);
-    g.globalAlpha = 0.22 + 0.1 * Math.sin(t * 1.3) + lit * (0.25 + 0.2 * breath);
+    // rozmyte warstwy są słabe, żeby nie zamazywały rysunku; jasność dają ostre linie
+    g.globalAlpha = 0.14 + 0.06 * Math.sin(t * 1.3) + lit * (0.06 + 0.06 * breath);
     g.drawImage(this.glow, 0, 0);
     if (lit > 0) {
       g.filter = "blur(" + Math.max(6, W * 0.045) + "px)";
-      g.globalAlpha = lit * (0.2 + 0.18 * breath);
+      g.globalAlpha = lit * (0.08 + 0.07 * breath);
       g.drawImage(this.glow, 0, 0);
       g.filter = "none";
-      g.globalAlpha = lit * (0.3 + 0.25 * breath);
+      g.globalAlpha = lit * (0.45 + 0.25 * breath);
       g.drawImage(this.core, 0, 0);
       if (this.waveOn(t)) this.drawWave(g, t);
     }
