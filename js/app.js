@@ -9,7 +9,7 @@ import { RollService } from "./rolls.js";
 import { Table } from "./table.js";
 import { TABLES, tableById, paintTable, textureReady, loadTexture } from "./tables.js";
 import { system } from "./systems/index.js";
-import { ensureAudio, getSettings, setSettings, luckySound, unluckySound, messageSound, turnSound, pageSound, joinSound } from "./sound.js";
+import { ensureAudio, getSettings, setSettings, luckySound, unluckySound, messageSound, turnSound, pageSound, joinSound, wheelSound, burnSound } from "./sound.js";
 import { portraitURL } from "./portraits.js";
 import { h, $, toast, confirmBox, popMenu, crownSVG, ico } from "./ui/dom.js";
 import { askCharacter, charTile } from "./ui/character.js";
@@ -1332,6 +1332,8 @@ function openSettings() {
     h("div", { class: "row end" },
       h("button", { type: "button", class: "btn", onclick: () => { ensureAudio(); luckySound(); } }, "Posłuchaj: Szczęście"),
       h("button", { type: "button", class: "btn", onclick: () => { ensureAudio(); unluckySound(); } }, "Posłuchaj: Pech"),
+      h("button", { type: "button", class: "btn", onclick: () => { ensureAudio(); wheelSound(18 * 125, 5200); } }, "Posłuchaj: koło zodiaku"),
+      h("button", { type: "button", class: "btn", onclick: () => { ensureAudio(); burnSound(6.6); } }, "Posłuchaj: wypalanie znaku"),
       h("button", { type: "button", class: "btn primary", onclick: () => dlg.close() }, "Gotowe")));
   dlg.addEventListener("close", () => dlg.remove());
   document.body.append(dlg);
