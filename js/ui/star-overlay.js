@@ -71,8 +71,12 @@ function buildMasks(img, sign, W, H) {
   g3.fillText(name, cx, ty);
   g3.strokeStyle = "#000"; g3.lineWidth = Math.max(1.2, W * 0.006);
   const ly = ty + fs * 0.85;
-  g3.beginPath(); g3.moveTo(W * 0.2, ly); g3.lineTo(W * 0.44, ly); g3.moveTo(W * 0.56, ly); g3.lineTo(W * 0.8, ly); g3.stroke();
-  star4(cx, ly, W * 0.025, g3);
+  g3.beginPath(); g3.moveTo(W * 0.16, ly); g3.lineTo(W * 0.4, ly); g3.moveTo(W * 0.6, ly); g3.lineTo(W * 0.84, ly); g3.stroke();
+  star4(W * 0.16, ly, W * 0.018, g3);
+  star4(W * 0.84, ly, W * 0.018, g3);
+  // numer znaku (jak na kole zodiaku, k20) między liniami
+  g3.font = "700 " + Math.round(W * 0.075) + "px Cinzel, Georgia, serif";
+  g3.fillText(String(sign.n), cx, ly + W * 0.004);
   groups.push(c3);
   return groups.map((c) => c.getContext("2d").getImageData(0, 0, W, H).data);
 }
@@ -139,6 +143,7 @@ function burnTimes(masks, W, H) {
 
 class SideBurn {
   constructor(parent) {
+    this.slot = parent;
     this.el = h("div", { class: "star-side" });
     this.scorch = h("canvas", { class: "scorch" });
     this.char = h("canvas", { class: "char" });
@@ -155,6 +160,7 @@ class SideBurn {
     const H = Math.round(W * 1.42);
     for (const c of [this.scorch, this.char, this.ember]) { c.width = W; c.height = H; }
     this.W = W; this.H = H;
+    this.u = W / 300; // drobiazgi (iskry, dym) rosną razem z rozdzielczością płótna
     this.data = burnTimes(buildMasks(img, sign, W, H), W, H);
     const n = this.data.list.length;
     this.noise = new Float32Array(n);
@@ -302,7 +308,7 @@ class SideBurn {
       // iskry i dym z czoła żaru
       for (let k = 0; k < 3 && this.front && this.front.length; k++) {
         const p = this.front[(Math.random() * this.front.length) | 0];
-        this.sparks.push({ x: p % W, y: (p / W) | 0, vx: (Math.random() - 0.5) * 50, vy: -30 - Math.random() * 60, life: 0.5 + Math.random() * 0.8, age: 0 });
+        this.sparks.push({ x: p % W, y: (p / W) | 0, vx: (Math.random() - 0.5) * 50 * this.u, vy: (-30 - Math.random() * 60) * this.u, life: 0.5 + Math.random() * 0.8, age: 0 });
         if (Math.random() < 0.35) this.smoke.push({ x: p % W, y: (p / W) | 0, r: W * 0.02, age: 0, life: 2 + Math.random() * 1.5 });
       }
     }
@@ -329,7 +335,7 @@ class SideBurn {
       if (t < time[s.p] + 0.8) continue;
       const f = 0.5 + 0.5 * Math.sin(t * s.sp + s.ph);
       g.fillStyle = "rgba(255," + (110 + 70 * f | 0) + ",40," + (0.18 + 0.42 * f) * (0.5 + 0.5 * cool) + ")";
-      g.beginPath(); g.arc(s.p % W, (s.p / W) | 0, 1 + f * 1.6, 0, 6.29); g.fill();
+      g.beginPath(); g.arc(s.p % W, (s.p / W) | 0, (1 + f * 1.6) * this.u, 0, 6.29); g.fill();
     }
     g.globalCompositeOperation = "source-over";
   }
@@ -340,7 +346,7 @@ class SideBurn {
     this.lastP = now;
     g.globalCompositeOperation = "source-over";
     for (const s of this.smoke) {
-      s.age += dt; s.y -= dt * 14; s.x += Math.sin(s.age * 2 + s.r) * dt * 6; s.r += dt * this.W * 0.02;
+      s.age += dt; s.y -= dt * 14 * this.u; s.x += Math.sin(s.age * 2 + s.r) * dt * 6 * this.u; s.r += dt * this.W * 0.02;
       const a = 0.09 * (1 - s.age / s.life);
       if (a <= 0) continue;
       g.fillStyle = "rgba(150,140,130," + a + ")";
@@ -349,11 +355,11 @@ class SideBurn {
     this.smoke = this.smoke.filter((s) => s.age < s.life);
     g.globalCompositeOperation = "lighter";
     for (const s of this.sparks) {
-      s.age += dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 40 * dt;
+      s.age += dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 40 * this.u * dt;
       const a = 1 - s.age / s.life;
       if (a <= 0) continue;
       g.fillStyle = "rgba(255," + (180 + 60 * a | 0) + ",90," + a + ")";
-      g.fillRect(s.x, s.y, 1.6, 1.6);
+      g.fillRect(s.x, s.y, 1.6 * this.u, 1.6 * this.u);
     }
     this.sparks = this.sparks.filter((s) => s.age < s.life);
   }
@@ -419,6 +425,13 @@ export function createStarOverlay(stage) {
   let current = 0;
   let burns = [];
   let pending = 0;
+  let shown = null; // znak wypalony teraz po bokach
+  // rozdzielczość płótna dla pola: rozmiar na ekranie × gęstość pikseli
+  const slotRes = (slot) => {
+    const css = parseFloat(slot.style.getPropertyValue("--sz")) || 300;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    return Math.round(Math.min(720, Math.max(160, css * dpr)));
+  };
 
   // Pola po bokach: z lewej od krawędzi okna do stołu (pod portretami), z prawej za historią.
   function layout() {
@@ -429,18 +442,40 @@ export function createStarOverlay(stage) {
     const vr = view.getBoundingClientRect();
     const c = col.getBoundingClientRect();
     const m = comms.getBoundingClientRect();
+    const s = seats ? seats.getBoundingClientRect() : null;
     const sb = seats && seats.lastElementChild ? seats.lastElementChild.getBoundingClientRect().bottom : c.top;
-    const top = c.top - vr.top;
+    const top = Math.max(8, c.top - vr.top);
     const bottom = Math.min(innerHeight, vr.bottom) - vr.top - 12;
-    place(left, 8, Math.max(top, sb - vr.top + 18), c.left - vr.left - 16, bottom);
-    place(right, m.right - vr.left + 12, top, vr.width - 8, bottom);
+    // znak stoi na wysokości środka stołu (stół + taca), o ile się mieści
+    const mid = (c.top + Math.min(c.bottom, innerHeight)) / 2 - vr.top;
+    // lewa strona: obok kolumny portretów, gdy jest tam miejsce (szerokie ekrany), inaczej pod portretami
+    const leftEdge = s && s.width > 0 && s.right <= c.left + 4 ? s.left : c.left;
+    if (leftEdge - vr.left - 24 >= 200) place(left, 8, top, leftEdge - vr.left - 16, bottom, mid);
+    else place(left, 8, Math.max(top, sb - vr.top + 18), c.left - vr.left - 16, bottom, null);
+    place(right, m.right - vr.left + 12, top, vr.width - 8, bottom, mid);
+    sharpen();
   }
-  function place(slot, x0, y0, x1, y1) {
+  // Pole urosło (większe okno, inny monitor): przerysuj gotowy znak w wyższej rozdzielczości, bez dźwięku.
+  let resizing = 0;
+  function sharpen() {
+    if (!shown || !burns.length || resizing) return;
+    const now = performance.now();
+    const grow = burns.some((b) => b.W && !b.slot.hidden && slotRes(b.slot) > b.W * 1.2);
+    const busy = burns.some((b) => !b.W || now - b.t0 < (BURN_S + 2) * 1000);
+    if (!grow || busy) return;
+    resizing = setTimeout(() => { resizing = 0; burnIn(shown, false); }, 400);
+  }
+  // Pole znaku to dokładnie jego prostokąt: w poziomie na środku wolnego miejsca,
+  // w pionie przy środku stołu (mid) albo na środku wolnego miejsca.
+  function place(slot, x0, y0, x1, y1, mid) {
     const w = x1 - x0, hgt = y1 - y0;
-    const size = Math.min(w * 0.9, hgt / 1.42, 420);
+    const size = Math.max(0, Math.min(w * 0.88, hgt / 1.42, 460));
     slot.hidden = size < 110;
-    Object.assign(slot.style, { left: x0 + "px", top: y0 + "px", width: Math.max(0, w) + "px", height: Math.max(0, hgt) + "px" });
-    slot.style.setProperty("--sz", Math.max(0, size) + "px");
+    const sh = size * 1.42;
+    let cy = mid == null ? y0 + hgt / 2 : mid;
+    cy = Math.max(y0 + sh / 2, Math.min(y1 - sh / 2, cy));
+    Object.assign(slot.style, { left: (x0 + (w - size) / 2) + "px", top: (cy - sh / 2) + "px", width: size + "px", height: sh + "px" });
+    slot.style.setProperty("--sz", size + "px");
   }
   new ResizeObserver(layout).observe(view);
   addEventListener("resize", layout);
@@ -449,14 +484,14 @@ export function createStarOverlay(stage) {
   function burnIn(sign, animate) {
     burns.forEach((b) => b.fade());
     burns = [];
+    shown = sign;
     if (!sign) return;
     layout();
     // dźwięk tylko przy wypalaniu od zera i gdy znak jest widoczny choć z jednej strony
     if (animate && (!left.hidden || !right.hidden)) burnSound(BURN_S);
     for (const slot of [left, right]) {
       const b = new SideBurn(slot);
-      const css = parseFloat(slot.style.getPropertyValue("--sz")) || 300;
-      const W = Math.round(Math.min(360, Math.max(160, css)));
+      const W = slotRes(slot);
       b.start(sign, animate, W).catch(() => b.fade());
       burns.push(b);
     }
