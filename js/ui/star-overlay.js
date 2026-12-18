@@ -10,6 +10,8 @@ import { wheelSound, burnSound } from "../sound.js";
 
 export const WHEEL_MS = 7200; // obrót koła + chwila na wynik
 const SPIN_MS = 5200;
+const WAVE_EVERY = 9; // co ile sekund fala światła przebiega po wypalonym znaku
+const WAVE_LEN = 2.8; // jak długo biegnie
 const BURN_S = 6.6; // tyle żar rysuje znak (patrz burnTimes)
 const imgCache = new Map();
 
@@ -163,6 +165,10 @@ class SideBurn {
     for (let i = 0; i < Math.min(28, core.length / 150); i++) this.specks.push({ p: core[(Math.random() * core.length) | 0], ph: Math.random() * 6.28, sp: 0.8 + Math.random() * 1.8 });
     this.glow = document.createElement("canvas");
     this.glow.width = W; this.glow.height = H;
+    this.core = document.createElement("canvas"); // żar w samych rowkach
+    this.core.width = W; this.core.height = H;
+    this.wave = document.createElement("canvas"); // fala światła biegnąca po liniach
+    this.wave.width = W; this.wave.height = H;
     this.sparks = [];
     this.smoke = [];
     this.t0 = performance.now() - (animate ? 0 : 1e6);
@@ -178,7 +184,7 @@ class SideBurn {
     if (done && !this.finalDrawn) this.finalDrawn = true;
     this.renderEmber(t, done);
     // podczas wypalania płynnie, potem żar tli się wolniej (oszczędnie)
-    if (done) this.timer = setTimeout(() => requestAnimationFrame(() => this.loop()), 90);
+    if (done && !this.waveOn(t)) this.timer = setTimeout(() => requestAnimationFrame(() => this.loop()), 90);
     else requestAnimationFrame(() => this.loop());
   }
 
@@ -224,6 +230,45 @@ class SideBurn {
     gl.fillStyle = "rgb(255, 120, 30)";
     gl.fillRect(0, 0, W, H);
     gl.globalCompositeOperation = "source-over";
+    const co = this.core.getContext("2d");
+    co.clearRect(0, 0, W, H);
+    co.filter = "blur(" + Math.max(0.6, W * 0.003) + "px)";
+    co.drawImage(this.char, 0, 0);
+    co.filter = "none";
+    co.globalCompositeOperation = "source-in";
+    co.fillStyle = "rgb(255, 150, 55)";
+    co.fillRect(0, 0, W, H);
+    co.globalCompositeOperation = "source-over";
+  }
+
+  // Po wypaleniu co WAVE_EVERY sekund jasna fala przebiega po liniach w kolejności wypalania.
+  waveOn(t) {
+    const since = t - this.data.end - 3.6; // pierwsza fala 2 s po wypaleniu
+    return since > 0 && (since % WAVE_EVERY) < WAVE_LEN + 0.3;
+  }
+
+  drawWave(g, t) {
+    const { W, H, data } = this;
+    const { list, alpha, time } = data;
+    const ph = ((t - data.end - 3.6) % WAVE_EVERY) / WAVE_LEN; // 0..1 przebieg fali
+    const at = ph * (data.end + 0.6) - 0.3;
+    const wg = this.wave.getContext("2d");
+    const img = wg.createImageData(W, H);
+    const o = img.data;
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
+      const d = Math.abs(time[p] - at);
+      if (d > 0.45) continue;
+      const k = Math.pow(1 - d / 0.45, 2) * (alpha[p] / 255);
+      o[p * 4] = 255; o[p * 4 + 1] = 190; o[p * 4 + 2] = 90; o[p * 4 + 3] = 255 * k;
+    }
+    wg.putImageData(img, 0, 0);
+    const fade = Math.min(1, ph * 6, (1 - ph) * 6);
+    g.globalAlpha = 0.75 * Math.max(0, fade);
+    g.drawImage(this.wave, 0, 0);
+    g.filter = "blur(" + Math.max(2, W * 0.012) + "px)";
+    g.drawImage(this.wave, 0, 0);
+    g.filter = "none";
   }
 
   renderEmber(t, done) {
@@ -264,8 +309,20 @@ class SideBurn {
     this.particles(g, t);
     // rowki tlą się słabym, pulsującym żarem
     g.globalCompositeOperation = "lighter";
-    g.globalAlpha = 0.22 + 0.1 * Math.sin(t * 1.3) + 0.04 * Math.sin(t * 4.1);
+    // po wypaleniu poświata narasta: aureola wokół znaku i żar w rowkach, oddychające powoli
+    const lit = Math.min(1, Math.max(0, (t - data.end - 0.6) / 2.5));
+    const breath = 0.5 + 0.5 * Math.sin(t * 0.9) * 0.8 + 0.1 * Math.sin(t * 3.3);
+    g.globalAlpha = 0.22 + 0.1 * Math.sin(t * 1.3) + lit * (0.25 + 0.2 * breath);
     g.drawImage(this.glow, 0, 0);
+    if (lit > 0) {
+      g.filter = "blur(" + Math.max(6, W * 0.045) + "px)";
+      g.globalAlpha = lit * (0.2 + 0.18 * breath);
+      g.drawImage(this.glow, 0, 0);
+      g.filter = "none";
+      g.globalAlpha = lit * (0.3 + 0.25 * breath);
+      g.drawImage(this.core, 0, 0);
+      if (this.waveOn(t)) this.drawWave(g, t);
+    }
     g.globalAlpha = 1;
     const cool = Math.min(1, Math.max(0, (t - 2) / 4));
     for (const s of this.specks) {
