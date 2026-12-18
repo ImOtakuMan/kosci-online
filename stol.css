@@ -538,3 +538,31 @@ dialog h2 .ui-ico, dialog h3 .ui-ico, .parchment-dialog h2 .ui-ico { margin-righ
 #tableBtn::before { -webkit-mask-image: url("assets/stol/ikony/stol.png"); mask-image: url("assets/stol/ikony/stol.png"); color: #e8c977; }
 #endBtn::before { -webkit-mask-image: url("assets/stol/ikony/swieca.png"); mask-image: url("assets/stol/ikony/swieca.png"); }
 .backBtn::before { -webkit-mask-image: url("assets/stol/ikony/drzwi.png"); mask-image: url("assets/stol/ikony/drzwi.png"); }
+
+/* nastroje: zakładki, ulubione i muzyka */
+.amb-tabs { display: flex; gap: 4px; border-bottom: 1px solid rgba(110, 70, 30, 0.35); }
+.amb-tabs[hidden] { display: none; }
+.amb-tab {
+  padding: 6px 12px; border: 1px solid rgba(110, 70, 30, 0.35); border-bottom: 0; border-radius: 6px 6px 0 0;
+  background: rgba(255, 240, 205, 0.4); color: #5a3a1a; font-family: var(--caps); font-weight: 700; cursor: pointer;
+}
+.amb-tab:hover { background: rgba(255, 230, 170, 0.65); }
+.amb-tab.on { background: linear-gradient(#6b4518, #3f270c); color: #ffe2a0; border-color: #c99a3c; }
+.amb-list { display: grid; gap: 8px; align-content: start; }
+.amb-list > p { margin: 0; }
+.amb-sec { display: grid; gap: 4px; }
+.amb-cell { position: relative; display: grid; }
+.amb-cell.fx { display: inline-grid; }
+.amb-cell .amb-tile { padding-right: 28px; }
+.amb-cell.fx .amb-fx-btn { padding-right: 26px; }
+.amb-star {
+  position: absolute; top: 3px; right: 4px; width: 22px; height: 22px; padding: 0; border: 0; background: none;
+  font-size: 17px; line-height: 22px; color: #8a6a3a; cursor: pointer; opacity: 0.55;
+}
+.amb-cell.fx .amb-star { top: 50%; transform: translateY(-50%); }
+.amb-star:hover, .amb-star:focus-visible { opacity: 1; }
+.amb-star.on { color: #d79a1c; opacity: 1; text-shadow: 0 0 4px rgba(255, 190, 60, 0.6); }
+.amb-tile.on + .amb-star { color: #ffe2a0; }
+.amb-note { grid-row: span 2; width: 30px; height: 30px; display: grid; place-items: center; font-size: 24px; color: #6b4518; }
+.amb-tile.on .amb-note { color: #ffe2a0; }
+.amb-empty { font-style: italic; }

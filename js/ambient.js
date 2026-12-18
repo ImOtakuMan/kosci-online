@@ -1,6 +1,6 @@
-// Nastroje dźwiękowe stołu: Mistrz Gry włącza do dwóch pętli (np. karczma i deszcz), a każda
-// przeglądarka sama odtwarza je z plików strony. W bazie jest tylko lobbies/{kod}/ambient:
-// { a: { id, vol }, b: { id, vol } }. Gracz ma własną głośność i wyciszenie w localStorage „kosci.ambient”.
+// Nastroje dźwiękowe stołu: Mistrz Gry włącza do dwóch pętli (np. karczma i deszcz) i jeden utwór
+// muzyki, a każda przeglądarka sama odtwarza je z plików strony. W bazie jest tylko lobbies/{kod}/ambient:
+// { a: { id, vol }, b: { id, vol }, m: { id, vol } } (m: muzyka z assets/stol/muzyka). Gracz ma własną głośność i wyciszenie w localStorage „kosci.ambient”.
 // Nagrania: Freesound, licencja CC0 (spis w assets/stol/nastroje/zrodla.md i assets/stol/efekty/zrodla.md).
 // Efekty jednorazowe Mistrza Gry grają przez tę samą głośność i wyciszenie co nastroje.
 
@@ -23,7 +23,28 @@ export const AMBIENCES = [
   { id: "bitwa", name: "Zgiełk bitwy", hint: "szczęk mieczy" },
   { id: "chor", name: "Chór", hint: "chorał i organy w świątyni" },
   { id: "targ", name: "Targ", hint: "gwar straganów" },
+  // icon: rycina z assets/stol/ikony, gdy nastrój nie ma jeszcze własnej
+  { id: "las", name: "Las", hint: "ptaki w koronach drzew", icon: "kruki" },
+  { id: "bagno", name: "Bagno", hint: "żaby i stojąca woda", icon: "rzeka" },
+  { id: "jaskinia", name: "Jaskinia", hint: "krople w pustej grocie", icon: "lochy" },
+  { id: "swiatynia", name: "Wnętrze katedry", hint: "kroki i szepty pod sklepieniem", icon: "chor" },
+  { id: "cmentarz", name: "Cmentarz nocą", hint: "wiatr między nagrobkami", icon: "wiatr" },
+  { id: "zamiec", name: "Zamieć", hint: "śnieżyca i porywisty wiatr", icon: "wiatr" },
+  { id: "kanaly", name: "Kanały", hint: "spływająca woda pod miastem", icon: "lochy" },
+  { id: "morze", name: "Morze", hint: "fale na brzegu", icon: "port" },
+  { id: "pozar", name: "Pożar", hint: "trawiący wszystko ogień", icon: "ognisko" },
+  { id: "statek", name: "Pod pokładem", hint: "skrzypienie kadłuba na fali", icon: "port" },
 ];
+// Muzyka tła (jeden utwór naraz, pętla): Freesound, CC0, spis w assets/stol/muzyka/zrodla.md.
+export const MUSIC = [
+  { id: "lutnia", name: "Lutnia", hint: "dawna pieśń na lutnię i flet" },
+  { id: "podroz", name: "Podróż", hint: "spokojny, wietrzny pejzaż" },
+  { id: "rytual", name: "Rytuał", hint: "tajemniczy, pradawny obrzęd" },
+  { id: "nawiedzony", name: "Nawiedzona sala", hint: "niepokój i napięcie" },
+  { id: "doboju", name: "Do boju", hint: "podniosła muzyka bitewna" },
+  { id: "pozytywka", name: "Upiorna pozytywka", hint: "zgrzytliwa, smutna melodia" },
+];
+export const music = (id) => MUSIC.find((x) => x.id === id) || null;
 // Efekty jednorazowe Mistrza Gry: grają raz u wszystkich (lobbies/{kod}/sfx = { id, ts }).
 export const EFFECTS = [
   { id: "grzmot", name: "Grzmot" },
@@ -32,9 +53,25 @@ export const EFFECTS = [
   { id: "krzyk", name: "Krzyk" },
   { id: "kon", name: "Rżenie konia" },
   { id: "drzwi", name: "Skrzypienie drzwi" },
+  { id: "miecze", name: "Szczęk mieczy", icon: "bitwa" },
+  { id: "strzala", name: "Trafienie strzałą", icon: "bitwa" },
+  { id: "wybuch", name: "Wybuch", icon: "grzmot" },
+  { id: "krata", name: "Żelazna krata", icon: "drzwi" },
+  { id: "lancuchy", name: "Łańcuchy", icon: "drzwi" },
+  { id: "szept", name: "Szepty", icon: "swieca" },
+  { id: "smiech", name: "Złowieszczy śmiech", icon: "groza" },
+  { id: "rog", name: "Róg bojowy", icon: "bitwa" },
+  { id: "beben", name: "Bębny", icon: "bitwa" },
+  { id: "magia", name: "Czar", icon: "swieca" },
+  { id: "szklo", name: "Tłuczone szkło", icon: "pukanie" },
+  { id: "ryk", name: "Ryk potwora", icon: "wilk" },
 ];
 export const effect = (id) => EFFECTS.find((x) => x.id === id) || null;
-export const SLOTS = ["a", "b"];
+export const SLOTS = ["a", "b"]; // nastroje
+export const MUSIC_SLOT = "m";
+const ALL_SLOTS = ["a", "b", "m"];
+// co może grać w danym miejscu: nastrój w a/b, muzyka w m
+const trackFor = (slot, id) => (slot === MUSIC_SLOT ? music(id) : ambience(id));
 export const ambience = (id) => AMBIENCES.find((x) => x.id === id) || null;
 
 const FADE = 2.5; // s: wyciszanie i narastanie przy zmianie nastroju
@@ -64,14 +101,15 @@ export function createAmbient({ onNeedGesture } = {}) {
     return ctx;
   }
 
-  function load(id) {
-    if (!buffers.has(id)) {
-      buffers.set(id, fetch("assets/stol/nastroje/" + id + ".mp3")
+  function load(id, dir = "nastroje") {
+    const key = dir + "/" + id;
+    if (!buffers.has(key)) {
+      buffers.set(key, fetch("assets/stol/" + dir + "/" + id + ".mp3")
         .then((r) => { if (!r.ok) throw new Error("brak pliku " + id); return r.arrayBuffer(); })
         .then((b) => audio().decodeAudioData(b))
-        .catch((e) => { buffers.delete(id); throw e; }));
+        .catch((e) => { buffers.delete(key); throw e; }));
     }
-    return buffers.get(id);
+    return buffers.get(key);
   }
 
   // Pętla bez szwu: każde okrążenie zaczyna się, zanim poprzednie się skończy, i przechodzi w nie płynnie.
@@ -120,7 +158,7 @@ export function createAmbient({ onNeedGesture } = {}) {
   }
 
   async function sync() {
-    const any = SLOTS.some((s) => wanted[s] && ambience(wanted[s].id));
+    const any = ALL_SLOTS.some((s) => wanted[s] && trackFor(s, wanted[s].id));
     if (!any && !ctx) return;
     const c = audio();
     if (c.state === "suspended") {
@@ -128,8 +166,8 @@ export function createAmbient({ onNeedGesture } = {}) {
     }
     const blocked = any && c.state !== "running";
     if (blocked !== needGesture) { needGesture = blocked; if (onNeedGesture) onNeedGesture(blocked); }
-    for (const slot of SLOTS) {
-      const w = wanted[slot] && ambience(wanted[slot].id) ? wanted[slot] : null;
+    for (const slot of ALL_SLOTS) {
+      const w = wanted[slot] && trackFor(slot, wanted[slot].id) ? wanted[slot] : null;
       const p = playing[slot];
       if (!w) { stopSlot(slot); continue; }
       const vol = clampVol(w.vol);
@@ -141,7 +179,7 @@ export function createAmbient({ onNeedGesture } = {}) {
       }
       if (p) stopSlot(slot);
       const id = w.id;
-      load(id).then((buf) => {
+      load(id, slot === MUSIC_SLOT ? "muzyka" : "nastroje").then((buf) => {
         const now = wanted[slot];
         if (!now || now.id !== id || (playing[slot] && playing[slot].id === id)) return;
         startLoop(slot, id, clampVol(now.vol), buf);
@@ -189,7 +227,9 @@ export function createAmbient({ onNeedGesture } = {}) {
 
 function clampVol(v) { const n = Number(v); return Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0.7; }
 
-// Nazwa tego, co gra (do paska): „Karczma + Deszcz” albo "".
+// Nazwa tego, co gra (do paska): „Karczma + Deszcz ♪ Lutnia” albo "".
 export function ambientLabel(state) {
-  return SLOTS.map((s) => state && state[s] && ambience(state[s].id)).filter(Boolean).map((a) => a.name).join(" + ");
+  const moods = SLOTS.map((s) => state && state[s] && ambience(state[s].id)).filter(Boolean).map((a) => a.name).join(" + ");
+  const m = state && state[MUSIC_SLOT] && music(state[MUSIC_SLOT].id);
+  return [moods, m ? "♪ " + m.name : ""].filter(Boolean).join(" ");
 }

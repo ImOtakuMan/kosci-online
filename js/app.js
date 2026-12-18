@@ -1397,7 +1397,7 @@ function renderAmbient() {
   const b = $("ambientBtn");
   b.classList.toggle("playing", !!label);
   b.title = label ? "Nastroje: gra " + label : "Nastroje (cisza)";
-  $("ambientNow").textContent = label ? "♪ " + label : "";
+  $("ambientNow").textContent = !label ? "" : label.includes("♪") ? label : "♪ " + label; // muzyka ma już nutkę w nazwie
   $("ambientNow").hidden = !label;
   if (!label) ambientGesture.hidden = true;
 }
