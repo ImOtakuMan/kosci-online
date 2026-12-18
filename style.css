@@ -161,14 +161,14 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
   transition: opacity 0.25s, transform 0.25s;
   pointer-events: none;
   z-index: 60;
-  max-width: 90vw;
+  max-width: calc(var(--vw, 1vw) * 90);
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .toast.err { border-color: var(--blood); }
 
 /* ---------- ekran startowy ---------- */
 
-.landing { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
+.landing { min-height: calc(var(--vh, 1vh) * 100); display: grid; place-items: center; padding: 20px; }
 .landing-card { width: min(480px, 100%); padding: 34px 32px; text-align: center; }
 .landing-card h1 { font-size: 38px; color: #4a2a12; }
 .landing-card .sub { font-style: italic; color: var(--parch-muted); margin: 6px 0 24px; }
@@ -549,7 +549,7 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 #history {
   list-style: none; margin: 0; padding: 0 2px 0 0;
   overflow-y: auto; overflow-x: hidden;
-  max-height: calc(100vh - 170px);
+  max-height: calc(calc(var(--vh, 1vh) * 100) - 170px);
   display: flex; flex-direction: column; gap: 8px;
 }
 #history li {
@@ -598,14 +598,14 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
   border-radius: 6px;
   box-shadow: inset 0 0 40px rgba(110, 70, 25, 0.35), 0 20px 50px rgba(0, 0, 0, 0.7);
   padding: 22px;
-  max-width: min(560px, 94vw);
+  max-width: min(560px, calc(var(--vw, 1vw) * 94));
 }
 .parchment-dialog::backdrop { background: rgba(8, 5, 3, 0.7); }
 .parchment-dialog h2 { color: #4a2a12; margin-bottom: 6px; }
 .row { display: flex; gap: 10px; align-items: center; margin-top: 14px; }
 .row.end { justify-content: flex-end; }
 
-.skin-dialog { max-width: min(980px, 96vw); width: 980px; }
+.skin-dialog { max-width: min(980px, calc(var(--vw, 1vw) * 96)); width: 980px; }
 .skin-body { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 18px; margin-top: 12px; }
 .skin-list { display: flex; flex-direction: column; gap: 6px; max-height: 470px; overflow-y: auto; overflow-x: hidden; padding-right: 4px; }
 .skin-item {
@@ -635,7 +635,7 @@ input:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px;
 @media (max-width: 1180px) {
   .session-grid { grid-template-columns: 110px minmax(0, 1fr); }
   .history-panel { grid-column: 1 / -1; }
-  #history { max-height: 50vh; }
+  #history { max-height: calc(var(--vh, 1vh) * 50); }
   .player.table .portrait-frame { width: 64px; }
 }
 @media (max-width: 860px) {

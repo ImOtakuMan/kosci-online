@@ -91,7 +91,7 @@
   position: absolute; left: 50%; top: 22%; z-index: 4; pointer-events: none;
   transform: translate(-50%, -50%);
   font-family: var(--title); font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase;
-  font-size: clamp(30px, 5vw, 64px);
+  font-size: clamp(30px, calc(var(--vw, 1vw) * 5), 64px);
   white-space: nowrap;
   animation: fx-word 2.6s cubic-bezier(.2, .8, .2, 1) forwards;
 }
@@ -136,7 +136,7 @@
 
 /* ---------- panel komunikacji ---------- */
 
-#comms { display: flex; flex-direction: column; min-height: 300px; max-height: calc(100vh - 110px); padding-top: 10px; }
+#comms { display: flex; flex-direction: column; min-height: 300px; max-height: calc(calc(var(--vh, 1vh) * 100) - 110px); padding-top: 10px; }
 .comm-tabs { display: flex; gap: 2px; border-bottom: 2px solid #4a3220; margin-bottom: 8px; }
 .comm-tab {
   position: relative; flex: 1;
@@ -263,7 +263,7 @@
   .rc-grid { grid-template-columns: 1fr; }
   .diff-picker { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .opp-grid { grid-template-columns: 1fr; }
-  #comms { max-height: 70vh; }
+  #comms { max-height: calc(var(--vh, 1vh) * 70); }
 }
 
 /* ---- Stany postaci przy portrecie ---- */
@@ -384,7 +384,7 @@
   position: absolute; left: 50%; top: 50%; width: 30%; aspect-ratio: 1; transform: translate(-50%, -50%);
   display: grid; place-items: center; border-radius: 50%;
   background: radial-gradient(circle at 40% 35%, #5a3a1c, #1c1008); box-shadow: 0 0 0 2px #c99a3c, inset 0 0 18px rgba(0, 0, 0, 0.8);
-  font: 700 clamp(18px, 4.5vh, 42px) var(--title); color: #e8c977; text-shadow: 0 0 8px rgba(255, 170, 60, 0.6);
+  font: 700 clamp(18px, calc(var(--vh, 1vh) * 4.5), 42px) var(--title); color: #e8c977; text-shadow: 0 0 8px rgba(255, 170, 60, 0.6);
 }
 .zw-hub.hit { color: #fff0c0; box-shadow: 0 0 0 2px #ffd27a, 0 0 24px #ff9a2a, inset 0 0 18px rgba(0, 0, 0, 0.6); }
 .zw-pointer {
@@ -394,7 +394,7 @@
 }
 .zw-name {
   position: absolute; left: 50%; bottom: -10%; transform: translateX(-50%); white-space: nowrap;
-  padding: 3px 14px; font: 700 clamp(15px, 3vh, 24px) var(--title); color: #2b1d12;
+  padding: 3px 14px; font: 700 clamp(15px, calc(var(--vh, 1vh) * 3), 24px) var(--title); color: #2b1d12;
   background: linear-gradient(#efdcae, #cdb27a); border: 1px solid #6b4a1e; border-radius: 4px;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.7); animation: zw-name 0.5s ease-out;
 }

@@ -1,4 +1,5 @@
 // Drobne narzędzia do budowania DOM. Tekst zawsze przez textContent (dane od innych graczy są niezaufane).
+import { uiZoom } from "./scale.js";
 
 export function h(tag, attrs, ...children) {
   const el = document.createElement(tag);
@@ -57,10 +58,11 @@ export function popMenu(anchor, items) {
       onclick: () => { closeMenu(); it.onclick(); },
     }, it.icon ? ico(it.icon) : null, it.label)));
   document.body.append(menu);
-  const r = anchor.getBoundingClientRect();
+  const r = pageRect(anchor);
   const mw = menu.offsetWidth, mh = menu.offsetHeight;
-  menu.style.left = Math.min(innerWidth - mw - 8, Math.max(8, r.left + r.width / 2 - mw / 2)) + "px";
-  menu.style.top = (r.bottom + mh + 8 < innerHeight ? r.bottom + 6 : r.top - mh - 6) + "px";
+  const vw = innerWidth / uiZoom(), vh = innerHeight / uiZoom();
+  menu.style.left = Math.min(vw - mw - 8, Math.max(8, r.left + r.width / 2 - mw / 2)) + "px";
+  menu.style.top = (r.bottom + mh + 8 < vh ? r.bottom + 6 : r.top - mh - 6) + "px";
   setTimeout(() => addEventListener("pointerdown", outside, { once: true }), 0);
   function outside(e) { if (!menu.contains(e.target)) closeMenu(); else addEventListener("pointerdown", outside, { once: true }); }
 }
@@ -80,4 +82,10 @@ export function confirmBox(text, okLabel = "Tak") {
     document.body.append(dlg);
     dlg.showModal();
   });
+}
+
+// Prostokąt elementu w pikselach strony (po uwzględnieniu rozmiaru interfejsu, patrz scale.js).
+export function pageRect(el) {
+  const r = el.getBoundingClientRect(), z = uiZoom();
+  return { left: r.left / z, top: r.top / z, right: r.right / z, bottom: r.bottom / z, width: r.width / z, height: r.height / z };
 }
