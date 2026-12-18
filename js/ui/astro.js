@@ -111,7 +111,7 @@ export function openAstro(fb, session) {
   function renderRole() {
     controls.hidden = !isGM();
     status.textContent = isGM()
-      ? "Znak widzą wszyscy gracze: pojawia się wyryty na blacie stołu."
+      ? "Znak widzą wszyscy gracze: żar wypala go w deskach po obu bokach stołu."
       : "Znak wybiera Mistrz Gry. Ty widzisz, co świeci nad światem.";
     if (!isGM()) grid.hidden = true;
   }
