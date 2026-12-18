@@ -2,7 +2,8 @@
 // (wartość, trudność, modyfikatory, kości, PS, czas) pokazuje przycisk „?”.
 // Ukryte rzuty bez wyniku pokazują „?”, a GM widzi ich wartości i szczegóły.
 
-import { h, popMenu } from "./dom.js";
+import { h, popMenu, pageRect } from "./dom.js";
+import { uiZoom } from "./scale.js";
 import { skinById } from "../skins.js";
 import * as W from "../systems/wfrp4.js";
 
@@ -104,10 +105,11 @@ export function showDetails(anchor, roll) {
   menu.classList.add("details-pop");
   menu.append(h("table", {}, h("tbody", {}, ...detailRows(roll).map(([k, v]) => h("tr", {}, h("th", { text: k }), h("td", { text: v }))))));
   // dopasuj położenie po wstawieniu treści
-  const r = anchor.getBoundingClientRect();
+  const r = pageRect(anchor);
   const mw = menu.offsetWidth, mh = menu.offsetHeight;
-  menu.style.left = Math.max(8, Math.min(innerWidth - mw - 8, r.right - mw)) + "px";
-  menu.style.top = (r.bottom + mh + 8 < innerHeight ? r.bottom + 6 : Math.max(8, r.top - mh - 6)) + "px";
+  const vw = innerWidth / uiZoom(), vh = innerHeight / uiZoom();
+  menu.style.left = Math.max(8, Math.min(vw - mw - 8, r.right - mw)) + "px";
+  menu.style.top = (r.bottom + mh + 8 < vh ? r.bottom + 6 : Math.max(8, r.top - mh - 6)) + "px";
 }
 
 export function renderHistory(ol, rolls, { onReplay, newId }) {

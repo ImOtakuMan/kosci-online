@@ -4,7 +4,8 @@
 // a potem stygnie do zwęglonego śladu z tlącymi się iskierkami.
 // Losowanie (how = "los") najpierw pokazuje wszystkim koło zodiaku na środku stołu.
 
-import { h } from "./dom.js";
+import { h, pageRect } from "./dom.js";
+import { uiZoom } from "./scale.js";
 import { STAR_SIGNS, starSign } from "../starsigns.js";
 import { wheelSound, burnSound } from "../sound.js";
 
@@ -408,7 +409,7 @@ export function createStarOverlay(stage) {
   const slotRes = (slot) => {
     const css = parseFloat(slot.style.getPropertyValue("--sz")) || 300;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    return Math.round(Math.min(720, Math.max(160, css * dpr)));
+    return Math.round(Math.min(720, Math.max(160, css * uiZoom() * dpr)));
   };
 
   // Pola po bokach: z lewej od krawędzi okna do stołu (pod portretami), z prawej za historią.
@@ -417,15 +418,15 @@ export function createStarOverlay(stage) {
     const comms = document.getElementById("comms");
     const seats = document.getElementById("seats");
     if (!col || !comms || view.hidden) return;
-    const vr = view.getBoundingClientRect();
-    const c = col.getBoundingClientRect();
-    const m = comms.getBoundingClientRect();
-    const s = seats ? seats.getBoundingClientRect() : null;
-    const sb = seats && seats.lastElementChild ? seats.lastElementChild.getBoundingClientRect().bottom : c.top;
+    const vr = pageRect(view);
+    const c = pageRect(col);
+    const m = pageRect(comms);
+    const s = seats ? pageRect(seats) : null;
+    const sb = seats && seats.lastElementChild ? pageRect(seats.lastElementChild).bottom : c.top;
     const top = Math.max(8, c.top - vr.top);
-    const bottom = Math.min(innerHeight, vr.bottom) - vr.top - 12;
+    const bottom = Math.min(innerHeight / uiZoom(), vr.bottom) - vr.top - 12;
     // znak stoi na wysokości środka stołu (stół + taca), o ile się mieści
-    const mid = (c.top + Math.min(c.bottom, innerHeight)) / 2 - vr.top;
+    const mid = (c.top + Math.min(c.bottom, innerHeight / uiZoom())) / 2 - vr.top;
     // lewa strona: obok kolumny portretów, gdy jest tam miejsce (szerokie ekrany), inaczej pod portretami
     const leftEdge = s && s.width > 0 && s.right <= c.left + 4 ? s.left : c.left;
     if (leftEdge - vr.left - 24 >= 200) place(left, 8, top, leftEdge - vr.left - 16, bottom, mid);
@@ -457,6 +458,7 @@ export function createStarOverlay(stage) {
   }
   new ResizeObserver(layout).observe(view);
   addEventListener("resize", layout);
+  addEventListener("uizoom", layout);
   setInterval(layout, 2000); // portrety i historia zmieniają wysokość bez zdarzeń okna
 
   function burnIn(sign, animate) {

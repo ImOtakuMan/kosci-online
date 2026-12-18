@@ -34,7 +34,7 @@
 .row.wrap { flex-wrap: wrap; }
 .sub-h { margin-top: 18px; font-family: var(--title); font-size: 17px; }
 #lobbyGM .join-form input { text-transform: none; letter-spacing: 0; font-family: var(--serif); }
-.char-dialog { max-width: min(900px, 96vw); width: 900px; }
+.char-dialog { max-width: min(900px, calc(var(--vw, 1vw) * 96)); width: 900px; }
 
 /* ---------- wygląd stołu ---------- */
 
@@ -96,7 +96,7 @@
   position: fixed; z-index: 50;
   display: flex; flex-direction: column;
   min-width: 320px; min-height: 160px;
-  max-width: 98vw; max-height: 96vh;
+  max-width: calc(var(--vw, 1vw) * 98); max-height: calc(var(--vh, 1vh) * 96);
   resize: both; overflow: hidden;
   border-radius: 6px;
   box-shadow: inset 0 0 40px rgba(110, 70, 25, 0.35), 0 18px 46px rgba(0, 0, 0, 0.75);
@@ -207,7 +207,7 @@
   .s-portrait { width: 80px; height: 107px; }
   .s-info { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .s-ch { font-size: 12px; }
-  .win { left: 1vw !important; width: 98vw !important; top: 50px !important; height: calc(100vh - 60px) !important; }
+  .win { left: calc(var(--vw, 1vw) * 1) !important; width: calc(var(--vw, 1vw) * 98) !important; top: 50px !important; height: calc(calc(var(--vh, 1vh) * 100) - 60px) !important; }
 }
 
 /* okienko obrażeń */

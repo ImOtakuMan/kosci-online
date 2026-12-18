@@ -2,6 +2,7 @@
 // minimalizacja do paska na dole ekranu i zamykanie. Nie blokuje gry pod spodem.
 
 import { h, ico } from "./dom.js";
+import { uiZoom } from "./scale.js";
 
 const open = new Map(); // id → api
 let z = 50;
@@ -26,12 +27,13 @@ export function openWindow(opts) {
   const body = h("div", { class: "win-body" }, opts.body);
   const el = h("section", { class: "win parchment", role: "dialog", "aria-label": opts.title }, bar, body);
   const n = open.size;
-  const W = Math.min(opts.width || 760, innerWidth - 20);
-  const H = Math.min(opts.height || 640, innerHeight - 40);
+  const vw = innerWidth / uiZoom(), vh = innerHeight / uiZoom(); // piksele strony (scale.js)
+  const W = Math.min(opts.width || 760, vw - 20);
+  const H = Math.min(opts.height || 640, vh - 40);
   Object.assign(el.style, {
     width: W + "px",
     height: H + "px",
-    left: Math.max(10, Math.min(innerWidth - W - 10, (innerWidth - W) / 2 + n * 28)) + "px",
+    left: Math.max(10, Math.min(vw - W - 10, (vw - W) / 2 + n * 28)) + "px",
     top: Math.max(10, 60 + n * 28) + "px",
   });
   document.body.append(el);
@@ -62,8 +64,9 @@ export function openWindow(opts) {
     const ox = el.offsetLeft, oy = el.offsetTop;
     bar.setPointerCapture(e.pointerId);
     const move = (ev) => {
-      el.style.left = Math.max(-el.offsetWidth + 80, Math.min(innerWidth - 80, ox + ev.clientX - sx)) + "px";
-      el.style.top = Math.max(0, Math.min(innerHeight - 40, oy + ev.clientY - sy)) + "px";
+      const z = uiZoom();
+      el.style.left = Math.max(-el.offsetWidth + 80, Math.min(innerWidth / z - 80, ox + (ev.clientX - sx) / z)) + "px";
+      el.style.top = Math.max(0, Math.min(innerHeight / z - 40, oy + (ev.clientY - sy) / z)) + "px";
     };
     const up = () => { bar.removeEventListener("pointermove", move); bar.removeEventListener("pointerup", up); };
     bar.addEventListener("pointermove", move);

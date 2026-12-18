@@ -1,6 +1,7 @@
 // Sterownik aplikacji: wybiera widok (logowanie, start, wybór postaci, lobby kampanii, sesja)
 // i łączy go z modułami logiki (account, characters, session, rolls) oraz wyglądu (table, ui/*).
 
+import { SCALE_CHOICES, getScalePref, setScalePref } from "./ui/scale.js"; // najpierw: rozmiar strony przed układaniem
 import { initFirebase } from "./firebase.js";
 import { Account, authError } from "./account.js";
 import { Library, SheetStore, SheetMirror, newCharacter } from "./characters.js";
@@ -1322,8 +1323,13 @@ function openSettings() {
     intOut.textContent = inten.value + "%";
   };
   [sound, vol, inten, shake].forEach((el) => el.addEventListener("input", apply));
+  const scaleSel = h("select", { onchange: () => setScalePref(scaleSel.value) },
+    ...SCALE_CHOICES.map(([v, label]) => h("option", { value: v, text: label })));
+  scaleSel.value = getScalePref();
   const dlg = h("dialog", { class: "parchment-dialog settings-dialog" },
-    h("h2", {}, ico("ustawienia"), "Dźwięk i efekty"),
+    h("h2", {}, ico("ustawienia"), "Ustawienia"),
+    h("label", { class: "range-row" }, h("span", { text: "Rozmiar strony" }), scaleSel),
+    h("p", { class: "muted", text: "Automatycznie: na mniejszych ekranach strona sama się zmniejsza, tak jakby przeglądarka była oddalona, żeby cały stół mieścił się na ekranie." }),
     h("label", { class: "check" }, sound, " Dźwięk"),
     h("label", { class: "range-row" }, h("span", { text: "Głośność" }), vol, volOut),
     h("label", { class: "range-row" }, h("span", { text: "Siła efektów Szczęścia i Pecha" }), inten, intOut),
