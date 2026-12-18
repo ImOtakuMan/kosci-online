@@ -6,9 +6,11 @@
 
 import { h } from "./dom.js";
 import { STAR_SIGNS, starSign } from "../starsigns.js";
+import { wheelSound, burnSound } from "../sound.js";
 
 export const WHEEL_MS = 7200; // obrót koła + chwila na wynik
 const SPIN_MS = 5200;
+const BURN_S = 6.6; // tyle żar rysuje znak (patrz burnTimes)
 const imgCache = new Map();
 
 function loadImg(src) {
@@ -324,6 +326,7 @@ function playWheel(stage, n) {
     wheel.classList.add("on");
     ring.style.transition = "transform " + SPIN_MS + "ms cubic-bezier(.12,.62,.08,1)";
     ring.style.transform = "rotate(" + target + "deg)";
+    wheelSound(-target, SPIN_MS);
   }));
   // licznik w środku miga numerami, zwalniając razem z kołem
   const t0 = performance.now();
@@ -391,6 +394,8 @@ export function createStarOverlay(stage) {
     burns = [];
     if (!sign) return;
     layout();
+    // dźwięk tylko przy wypalaniu od zera i gdy znak jest widoczny choć z jednej strony
+    if (animate && (!left.hidden || !right.hidden)) burnSound(BURN_S);
     for (const slot of [left, right]) {
       const b = new SideBurn(slot);
       const css = parseFloat(slot.style.getPropertyValue("--sz")) || 300;
