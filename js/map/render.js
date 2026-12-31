@@ -8,6 +8,7 @@
 
 import { TERRAINS, TEX_CELLS, terrain, terrainURL, wallType, object, objectURL, pawnURL, FOG } from "./catalog.js";
 import { portraitURL } from "../portraits.js";
+import { safeImage } from "../pictures.js";
 import { revealed, inside } from "./model.js";
 import { Lighting } from "./light.js";
 
@@ -19,6 +20,9 @@ const LOD_PX = [20, 44, 96]; // piksele na pole w kawałkach terenu (daleko, śr
 const PAD = 220;         // zapas podłoża poza oknem (piksele), żeby przesuwanie nie rysowało od nowa
 
 // ---------- obrazki ----------
+// Obrazek pionka: portret gracza, własny obrazek z karty BN (miniatura) albo gotowy pionek.
+export const tokenURL = (t) => (t.p ? portraitURL(t.p) : safeImage(t.i) || (t.a ? pawnURL(t.a) : portraitURL("human-m1")));
+
 const images = new Map();
 const views = new Set();
 export function image(url) {
@@ -468,7 +472,7 @@ export class MapView {
     g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fillStyle = "#1b120a"; g.fill();
     g.save();
     g.beginPath(); g.arc(cx, cy, R * 0.9, 0, 7); g.clip();
-    const r = image(t.p ? portraitURL(t.p) : t.a ? pawnURL(t.a) : portraitURL("human-m1"));
+    const r = image(tokenURL(t));
     if (r.ok) {
       const iw = r.img.naturalWidth, ih = r.img.naturalHeight, side = Math.min(iw, ih) * (t.p ? 0.86 : 1);
       if (t.dead) g.filter = "grayscale(1) brightness(0.6)";

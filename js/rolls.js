@@ -149,7 +149,8 @@ export class RollService extends EventTarget {
       seed: randomSeed(),
       ts: this.fb.TS(),
     };
-    if (me.portrait && !me.noChar) out.portrait = me.portrait;
+    if (extra && extra.as) out.char = String(extra.as).slice(0, 40); // rzut z karty BN: podpis postaci zamiast bohatera GM
+    else if (me.portrait && !me.noChar) out.portrait = me.portrait;
     if (parsed.target) out.target = parsed.target;
     if (extra && extra.label) out.label = String(extra.label).slice(0, 60);
     if (extra && extra.test) {
@@ -161,7 +162,7 @@ export class RollService extends EventTarget {
     return out;
   }
 
-  // mode: public | private | hidden. extra: { test, rr, fortune, label }.
+  // mode: public | private | hidden. extra: { test, rr, fortune, label, as }.
   async send(expr, mode, extra) {
     const blocked = this.session.rollBlocked();
     if (blocked) throw new Error(blocked === "me" ? "Mistrz Gry zablokował Twoje rzuty." : "Mistrz Gry zablokował rzuty przy stole.");

@@ -25,6 +25,7 @@ import { openSpells } from "./ui/spells.js";
 import { openMapWindow } from "./ui/map-window.js";
 import { openPictures, showPicture } from "./ui/pictures.js";
 import { openSettings, ping } from "./ui/settings.js";
+import { openNpcLibrary } from "./ui/npc.js";
 import * as W from "./systems/wfrp4.js";
 import { Messages, nameOf } from "./messages.js";
 import { createComms } from "./ui/comms.js";
@@ -537,7 +538,8 @@ function renderLobby() {
       h("h3", { class: "sub-h", text: "Ustawienia Mistrza Gry" }),
       h("form", { class: "join-form", onsubmit: (e) => { e.preventDefault(); session.setName(nameIn.value.trim() || "Kampania").then(() => toast("Zapisano nazwę kampanii.")); } },
         nameIn, h("button", { type: "submit", class: "btn" }, "Zmień nazwę")),
-      h("div", { class: "row" }, h("button", { type: "button", class: "btn", onclick: () => { pageSound(); openMapWindow({ fb, session }); } }, ico("mapa"), " Mapy na sesję")),
+      h("div", { class: "row" }, h("button", { type: "button", class: "btn", onclick: () => { pageSound(); openMapWindow({ fb, session, npc: npcActions }); } }, ico("mapa"), " Mapy na sesję"),
+        h("button", { type: "button", class: "btn", onclick: () => { pageSound(); openNpcLibrary(npcActions); } }, ico("pion"), " Postacie niezależne")),
       h("div", { class: "field-label", text: "Wygląd stołu" }),
       tablePicker());
   }
@@ -682,13 +684,13 @@ async function openLibrarySheet(id) {
 }
 
 // Atak z okienka obrażeń: k10 + obrażenia broni (Bonus Siły + broń), jawnie dla wszystkich.
-async function rollDamage(d) {
+async function rollDamage(d, mode = "public", as = "") {
   if (!session || !rolls) return;
   if (view !== "session") { toast("Rzuca się przy stole."); return; }
   ensureAudio();
   const base = Math.max(-99, Math.min(99, Math.round(d.base) || 0));
   const expr = "1k10" + (base > 0 ? "+" + base : base < 0 ? String(base) : "");
-  try { await rolls.send(expr, "public", { label: "Obrażenia: " + d.label }); }
+  try { await rolls.send(expr, mode, { label: "Obrażenia: " + d.label, ...(as ? { as } : {}) }); }
   catch (e) { toast("Nie udało się rzucić: " + e.message, "err"); }
 }
 
@@ -712,6 +714,20 @@ function onSheetTest(uid, t) {
     onSubmit: (o) => doTest(t, o),
   });
 }
+
+// Czynności kart BN (ui/npc.js), zależne od tego, gdzie jesteśmy: ekran startowy, lobby albo stół.
+const npcActions = {
+  get fb() { return fb; },
+  atTable: () => !!session && session.isGM && view === "session",
+  canShow: () => !!session && session.isGM,
+  test: (as, t, mode) => openTestDialog({ test: t, who: as, kind: "roll", isGM: true, mode, onSubmit: (o) => doTest(t, o, null, { as }) }),
+  damage: (as, d, mode) => rollDamage(d, mode, as),
+  show: async (p) => { await session.showPicture(p); toast("Gracze widzą portret. Schowasz go w „Obrazkach dla graczy”."); },
+  place: (id) => {
+    if (session && !session.isGM) { toast("Pionki stawia Mistrz Gry."); return; }
+    openMapWindow({ fb, session, npc: npcActions }).placeNpc(id);
+  },
+};
 
 // t: {label, key, value}; o: {diff, dm, mod, target, mode}; req: prośba GM (id, grp, opp); extra: {rr, fortune}.
 async function doTest(t, o, req = null, extra = {}) {
@@ -1441,8 +1457,9 @@ $("lockBtn").addEventListener("click", () => {
     .then(() => toast(on ? "Zablokowano rzuty graczy. Ty nadal możesz rzucać." : "Gracze mogą znowu rzucać."))
     .catch((e) => toast(e.message, "err"));
 });
-$("mapsHomeBtn").addEventListener("click", () => { pageSound(); openMapWindow({ fb, session: null }); });
-$("mapBtn").addEventListener("click", () => { if (session) { pageSound(); openMapWindow({ fb, session }); } });
+$("npcHomeBtn").addEventListener("click", () => { pageSound(); openNpcLibrary(npcActions); });
+$("mapsHomeBtn").addEventListener("click", () => { pageSound(); openMapWindow({ fb, session: null, npc: npcActions }); });
+$("mapBtn").addEventListener("click", () => { if (session) { pageSound(); openMapWindow({ fb, session, npc: npcActions }); } });
 $("spellsBtn").addEventListener("click", () => {
   if (!session) return;
   pageSound();
@@ -1472,6 +1489,7 @@ $("gmToolsBtn").addEventListener("click", (e) => {
     { label: "Test grupowy…", icon: "druzyna", onclick: startGroupTest },
     { label: "Test przeciwstawny…", icon: "szala", onclick: startOpposedTest },
     { label: "Wiadomość do kilku graczy…", icon: "list", onclick: () => comms && comms.compose([]) },
+    { label: "Postacie niezależne…", icon: "pion", onclick: () => { pageSound(); openNpcLibrary(npcActions); } },
     { label: "Obrazki dla graczy…", icon: "zwoj", onclick: () => { pageSound(); openPictures(fb, session); } },
     { label: "Notatki Mistrza Gry", icon: "ksiega", onclick: () => { pageSound(); openGmNotes(fb, session); } },
   ]);
