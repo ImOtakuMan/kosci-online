@@ -172,6 +172,40 @@
 
   <div id="requestOverlay" class="request-overlay" hidden></div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="js/app.js"></script>
+  <script type="module">
+    // GitHub Pages pozwala przeglądarce trzymać pliki 10 minut, więc zaraz po aktualizacji nowe
+    // mieszały się ze starymi i strona stawała. Przed startem pytamy serwer, czy coś się zmieniło
+    // (gdy nie, odpowiada krótkim „bez zmian”); po zmianie HTML albo CSS strona wczytuje się raz od nowa.
+    const get = async (url, cache) => { const r = await fetch(url, { cache }); if (!r.ok) throw new Error(url); return r.text(); };
+    const seen = new Set();
+    async function freshJs(url) {
+      if (seen.has(url)) return;
+      seen.add(url);
+      const code = await get(url, "no-cache");
+      await Promise.all([...code.matchAll(/(?:from|import)\s*\(?\s*"(\.{1,2}\/[^"]+\.js)"/g)].map((m) => freshJs(new URL(m[1], url).href)));
+    }
+    const changed = async (url) => (await get(url, "force-cache")) !== (await get(url, "no-cache"));
+    const app = new URL("js/app.js", document.baseURI).href;
+    // Strona otwarta z linku ma w przeglądarce osobny egzemplarz, dlatego liczy się data tej wczytanej.
+    const oldPage = async () => {
+      const at = Date.parse((await fetch(location.href, { cache: "no-cache" })).headers.get("Last-Modified") || "");
+      return at > Date.parse(document.lastModified);
+    };
+    const styles = [...document.querySelectorAll('link[rel="stylesheet"]')].map((l) => l.href).filter((u) => u.startsWith(location.origin));
+    try {
+      const check = Promise.all([freshJs(app), oldPage(), ...styles.map(changed)]).then((r) => r.includes(true));
+      const old = await Promise.race([check, new Promise((ok) => setTimeout(ok, 6000, false))]);
+      if (old && !sessionStorage.getItem("kosci.odswiezono")) {
+        sessionStorage.setItem("kosci.odswiezono", "1");
+        location.reload();
+        await new Promise(() => {});
+      }
+      if (!old) sessionStorage.removeItem("kosci.odswiezono");
+    } catch { /* bez sprawdzenia: ruszamy z tym, co jest */ }
+    import(app).catch((e) => {
+      console.error(e);
+      document.getElementById("loadingText").textContent = "Nie udało się wczytać stołu. Odśwież stronę (Ctrl+F5).";
+    });
+  </script>
 </body>
 </html>
