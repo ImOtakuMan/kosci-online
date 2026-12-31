@@ -1,3 +1,4 @@
+// session: kampania, przy której siedzimy, albo null: warsztat map przed sesją (sama biblioteka i edytor).
 // Okno mapy taktycznej. Mistrz Gry: biblioteka map, edytor (teren, ściany, obiekty), pionki, mgła
 // i pokazywanie mapy graczom. Gracz: podgląd mapy ze stołu, miarka i zasięg ruchu.
 // Każda zmiana to łatka { ścieżka: wartość } na mapie: trafia od razu na ekran, po chwili do bazy,
@@ -9,6 +10,8 @@ import { MapView, image } from "../map/render.js";
 import * as C from "../map/catalog.js";
 import * as M from "../map/model.js";
 import { MapLibrary, MapPublisher } from "../map/store.js";
+import { AMBIENTS, LIGHT_COLORS, ambient, lightsOf, litCell } from "../map/light.js";
+import { libraryView } from "./map-library.js";
 import { portraitURL } from "../portraits.js";
 
 const LS = "kosci.map";
@@ -20,17 +23,18 @@ const plural = (n) => (n === 1 ? "pole" : n % 10 >= 2 && n % 10 <= 4 && (n % 100
 
 export function openMapWindow({ fb, session }) {
   if (getWindow("map")) { const w = getWindow("map"); w.restore(); return w; }
-  const gm = session.isGM;
+  const gm = !session || session.isGM;
   const lib = gm ? new MapLibrary(fb) : null;
   const err = (e) => toast("Nie zapisano mapy: " + (e.message || e), "err");
-  const pub = gm ? new MapPublisher(session, err) : null;
+  const pub = !gm ? null : session ? new MapPublisher(session, err) : { id: null, sync() {}, now() {}, hide: async () => {}, show: async () => {} };
 
-  let map = null, mapId = null, index = {}, unsubMap = null;
+  let map = null, mapId = null, index = {}, folders = {}, thumbs = {}, unsubMap = null;
+  let inLib = gm && !session, edited = false, localAt = 0, remote = null, remoteTimer = 0;
   let tool = "move", hover = null, drag = null, sel = null, ruler = null, fitNext = true;
   let undo = [], redo = [], stroke = null, pending = {}, flushTimer = 0;
   const st = {
     terrain: "g", brush: 1, shape: "brush", wall: "kamien", wallMode: "line", erase: false,
-    obj: null, rot: 0, scale: 1, flip: false, snap: true, randomRot: true, group: C.OBJECTS[0].group,
+    obj: null, rot: 0, scale: 1, flip: false, snap: true, randomRot: true, group: C.OBJECTS[0].group, find: "", lightR: 5, lightC: LIGHT_COLORS[0][0],
     pawn: null, pawnSize: 1, pawnHid: false, fog: "show", fogShape: "brush", fogBrush: 3, range: true,
   };
 
@@ -42,8 +46,10 @@ export function openMapWindow({ fb, session }) {
   const tools = h("div", { class: "map-tools" });
   const top = h("div", { class: "map-top" });
   const info = h("div", { class: "map-info" });
-  const root = h("div", { class: "map-root" + (gm ? "" : " as-player"), tabindex: "-1" }, top, h("div", { class: "map-main" }, tools, h("div", { class: "map-stage" }, canvas, empty, info), panel));
-  const win = openWindow({ id: "map", title: "Mapa", icon: "mapa", body: root, width: gm ? 1240 : 980, height: 820, onClose: close, onMove: () => view.rehome() });
+  const main = h("div", { class: "map-main" }, tools, h("div", { class: "map-stage" }, canvas, empty, info), panel);
+  const shelf = h("div", { class: "map-lib", hidden: true });
+  const root = h("div", { class: "map-root" + (gm ? "" : " as-player"), tabindex: "-1" }, top, main, shelf);
+  const win = openWindow({ id: "map", title: session ? "Mapa" : "Warsztat map", icon: "mapa", body: root, width: gm ? 1240 : 980, height: 820, onClose: close, onMove: () => view.rehome() });
   win.el.classList.add("map-win");
 
   // ---------- dane ----------
@@ -52,11 +58,13 @@ export function openMapWindow({ fb, session }) {
   if (gm) {
     offs.push(lib.onIndex((i) => {
       index = i;
-      if (!mapId) { const want = [pub.id, prefs().last].find((id) => id && index[id]) || Object.keys(index).sort((a, b) => (index[b].ts || 0) - (index[a].ts || 0))[0]; if (want) openMap(want); }
-      renderTop(); renderEmpty();
+      if (!mapId && !inLib) { const want = [pub.id, prefs().last].find((id) => id && index[id]) || Object.keys(index).sort((a, b) => (index[b].ts || 0) - (index[a].ts || 0))[0]; if (want) openMap(want); }
+      renderTop(); renderEmpty(); renderLib();
     }));
-    session.addEventListener("map", renderTop);
-    offs.push(() => session.removeEventListener("map", renderTop));
+    offs.push(lib.onFolders((f) => { folders = f; renderLib(); }));
+    let shownId = pub.id;
+    const onPub = () => { if (pub.id !== shownId) { shownId = pub.id; renderTop(); renderLib(); } }; // nie przy każdej zmianie mapy
+    if (session) { session.addEventListener("map", onPub); offs.push(() => session.removeEventListener("map", onPub)); }
   } else {
     const upd = () => {
       const p = session.map;
@@ -83,12 +91,37 @@ export function openMapWindow({ fb, session }) {
   }
 
   function openMap(id) {
-    flush();
+    flush(); keepThumb();
     if (unsubMap) unsubMap();
     mapId = id; undo = []; redo = []; sel = null; ruler = null; fitNext = true; stroke = null;
     savePref({ last: id });
-    unsubMap = lib.onMap(id, (m) => { if (!m) return; setMap(m); if (gm && !stroke) pub.sync(id, map); });
+    edited = !thumbs[id]; remote = null; clearTimeout(remoteTimer); // mapa bez miniatury dostanie ją przy wyjściu
+    let first = true;
+    unsubMap = lib.onMap(id, (snap) => {
+      remote = snap;
+      if (first && snap.exists()) { first = false; remote = null; setMap(M.normalize(snap.val())); pub.sync(id, map); return; }
+      if (!first) laterRemote();
+    });
+    showLib(false);
     renderTop(); renderEmpty();
+  }
+
+  // Echo własnego zapisu pomijamy. Zmianę z innego urządzenia bierzemy, gdy nic się tu nie dzieje.
+  function laterRemote() {
+    clearTimeout(remoteTimer);
+    remoteTimer = setTimeout(() => {
+      if (!remote || !map) return;
+      if (stroke || drag || Object.keys(pending).length || Date.now() - localAt < 1200) { laterRemote(); return; }
+      const m = M.normalize(remote.val());
+      remote = null;
+      if (m && !M.equal(map, m)) { undo = []; redo = []; setMap(m); pub.sync(mapId, map); }
+    }, 900);
+  }
+  // Miniatura do biblioteki: po zmianach, przy wyjściu z mapy.
+  function keepThumb() {
+    if (!gm || !edited || !map || !mapId) return;
+    edited = false;
+    try { const url = view.thumb(240); if (url) lib.saveThumb(mapId, url).catch(() => {}); } catch { /* miniatura to dodatek */ }
   }
 
   const read = (m, p) => p.split("/").reduce((o, k) => (o == null ? undefined : o[k]), m);
@@ -108,7 +141,7 @@ export function openMapWindow({ fb, session }) {
     if (stroke) { for (const p in inv) if (!(p in stroke.inv)) stroke.inv[p] = inv[p]; Object.assign(stroke.fwd, patch); }
     else { undo.push({ inv, fwd: patch }); redo = []; }
     if (undo.length > 100) undo.shift();
-    map = next;
+    map = next; edited = true; localAt = Date.now();
     view.setMap(map);
     later();
   }
@@ -133,6 +166,7 @@ export function openMapWindow({ fb, session }) {
     const next = { ...map };
     for (const [p, v] of Object.entries(s[side])) { put(next, p, v); pending[p] = v; }
     to.push(s);
+    edited = true; localAt = Date.now();
     map = next; view.setMap(map); flush(); renderTools(); renderPanel();
   }
   const doUndo = () => step(undo, redo, "inv");
@@ -146,6 +180,7 @@ export function openMapWindow({ fb, session }) {
   }
 
   function renderTop() {
+    if (inLib) { top.replaceChildren(...[h("strong", { class: "map-name", text: "Biblioteka map" }), h("span", { class: "spacer" }), map ? btn("Wróć do mapy „" + map.name + "”", () => showLib(false)) : null].filter(Boolean)); return; }
     const zoom = h("span", { class: "map-zoom" },
       btn("−", () => zoomBy(0.8), { title: "Oddal", off: !map }), btn("+", () => zoomBy(1.25), { title: "Przybliż", off: !map }),
       btn("Całość", () => view.fit(), { title: "Pokaż całą mapę", off: !map }),
@@ -153,16 +188,20 @@ export function openMapWindow({ fb, session }) {
     if (!gm) { top.replaceChildren(h("strong", { class: "map-name", text: map ? map.name : "" }), h("span", { class: "spacer" }), zoom); return; }
     const ids = Object.keys(index).sort((a, b) => String(index[a].name).localeCompare(String(index[b].name), "pl"));
     const shown = pub.id && pub.id === mapId;
+    const opt = (id) => h("option", { value: id, selected: id === mapId ? true : null }, index[id].name + (pub.id === id ? " (na stole)" : ""));
+    const fs = Object.entries(folders).sort((a, b) => String(a[1].n).localeCompare(String(b[1].n), "pl", { numeric: true }));
     const select = h("select", { class: "map-select", "aria-label": "Mapa", onchange: (e) => openMap(e.target.value) },
-      ...ids.map((id) => h("option", { value: id, selected: id === mapId ? true : null }, index[id].name + (pub.id === id ? " (na stole)" : ""))));
+      ...ids.filter((id) => !folders[index[id].f]).map(opt),
+      ...fs.map(([f, d]) => { const list = ids.filter((id) => index[id].f === f); return list.length ? h("optgroup", { label: d.n }, ...list.map(opt)) : null; }).filter(Boolean));
     const more = btn("⋯", (e) => popMenu(e.currentTarget, [
       { label: "Zmień nazwę i rozmiar…", onclick: editMap },
-      { label: "Zrób kopię", onclick: async () => { flush(); const id = await lib.create({ ...map, name: (map.name + " (kopia)").slice(0, 48) }).catch(err); if (id) openMap(id); } },
+      { label: "Zrób kopię", onclick: async () => { flush(); const id = await lib.create({ ...map, name: (map.name + " (kopia)").slice(0, 48) }, (index[mapId] || {}).f).catch(err); if (id) openMap(id); } },
+      { label: "Przenieś do folderu…", onclick: () => pickFolder(mapId) },
       { label: "Usuń mapę", danger: true, onclick: removeMap },
     ]), { title: "Więcej", off: !map });
-    top.replaceChildren(...[ids.length ? select : null, btn("Nowa mapa", createMap), more,
-      map ? btn(shown ? "Schowaj przed graczami" : "Pokaż graczom", toggleShown, { cls: shown ? "danger" : "primary", title: shown ? "Gracze przestaną widzieć mapę" : "Gracze zobaczą odsłoniętą część tej mapy" }) : null,
-      pub.id && !shown ? h("span", { class: "map-note", text: "Gracze widzą inną mapę: " + (session.map.name || "") }) : null,
+    top.replaceChildren(...[btn("Biblioteka", () => showLib(true), { icon: "ksiega", title: "Wszystkie mapy i foldery" }), ids.length ? select : null, btn("Nowa mapa", () => createMap()), more,
+      map && session ? btn(shown ? "Schowaj przed graczami" : "Pokaż graczom", toggleShown, { cls: shown ? "danger" : "primary", title: shown ? "Gracze przestaną widzieć mapę" : "Gracze zobaczą odsłoniętą część tej mapy" }) : null,
+      pub.id && !shown ? h("span", { class: "map-note", text: "Gracze widzą inną mapę: " + ((session && session.map && session.map.name) || "") }) : null,
       h("span", { class: "spacer" }), zoom].filter(Boolean));
   }
   const zoomBy = (f) => { const { w, h: hh } = view.size; view.zoomAt(f, w / 2, hh / 2); };
@@ -171,7 +210,7 @@ export function openMapWindow({ fb, session }) {
     empty.hidden = !!map || (gm && !!mapId);
     if (empty.hidden) return;
     empty.replaceChildren(gm
-      ? h("div", {}, h("p", { text: "Nie masz jeszcze żadnej mapy." }), btn("Utwórz pierwszą mapę", createMap, { cls: "primary" }))
+      ? h("div", {}, h("p", { text: "Nie masz jeszcze żadnej mapy." }), btn("Utwórz pierwszą mapę", () => createMap(), { cls: "primary" }))
       : h("p", { text: "Mistrz Gry nie wyłożył jeszcze mapy na stół." }));
   }
 
@@ -190,23 +229,25 @@ export function openMapWindow({ fb, session }) {
     const m = h("select", {}, ...[[2, "2 m (Warhammer)"], [1.5, "1,5 m (D&D)"], [1, "1 m"], [5, "5 m"], [10, "10 m"]].map(([v, t]) => h("option", { value: String(v), selected: v === init.m ? true : null }, t)));
     const base = h("select", {}, ...C.TERRAINS.map((t) => h("option", { value: t.c, selected: t.c === init.base ? true : null }, t.name)));
     const fog = h("input", { type: "checkbox", checked: init.fogOn ? true : null });
+    const fold = h("select", {}, h("option", { value: "", text: "Bez folderu" }), ...Object.entries(folders).map(([id, f]) => h("option", { value: id, selected: id === init.folder ? true : null }, f.n)));
     const dlg = h("dialog", { class: "parchment-dialog map-form" },
       h("h2", { text: title }),
       h("label", {}, h("span", { text: "Nazwa" }), name),
+      init.edit || !Object.keys(folders).length ? null : h("label", {}, h("span", { text: "Folder" }), fold),
       h("label", {}, h("span", { text: "Szerokość (pola)" }), w), h("label", {}, h("span", { text: "Wysokość (pola)" }), hh),
       h("label", {}, h("span", { text: "Jedno pole to" }), m),
       h("label", {}, h("span", { text: init.edit ? "Teren na nowych polach" : "Teren na start" }), base),
       init.edit ? h("p", { class: "muted", text: "Zmniejszenie mapy obcina prawą i dolną stronę. Tego nie da się cofnąć." }) : h("label", { class: "row" }, fog, " Mgła wojny (odsłaniam graczom po kawałku)"),
       h("div", { class: "row end" }, h("button", { type: "button", class: "btn", onclick: () => dlg.close() }, "Anuluj"),
-        h("button", { type: "button", class: "btn primary", onclick: () => { dlg.close(); onOk({ name: name.value.trim() || "Mapa", w: w.value, h: hh.value, m: Number(m.value), base: base.value, fogOn: fog.checked }); } }, ok)));
+        h("button", { type: "button", class: "btn primary", onclick: () => { dlg.close(); onOk({ name: name.value.trim() || "Mapa", w: w.value, h: hh.value, m: Number(m.value), base: base.value, fogOn: fog.checked, folder: fold.value }); } }, ok)));
     dlg.addEventListener("close", () => dlg.remove());
     hostDoc().body.append(dlg);
     dlg.showModal();
     name.select();
   }
-  function createMap() {
-    mapForm("Nowa mapa", { name: "Nowa mapa", w: 30, h: 20, m: 2, base: "g", fogOn: false }, "Utwórz", async (f) => {
-      try { openMap(await lib.create(M.newMap(f))); setTool("terrain"); } catch (e) { err(e); }
+  function createMap(folder) {
+    mapForm("Nowa mapa", { name: "Nowa mapa", w: 30, h: 20, m: 2, base: "g", fogOn: false, folder: folder || (mapId && index[mapId] && index[mapId].f) }, "Utwórz", async (f) => {
+      try { openMap(await lib.create(M.newMap(f), f.folder)); setTool("terrain"); } catch (e) { err(e); }
     });
   }
   function editMap() {
@@ -217,14 +258,53 @@ export function openMapWindow({ fb, session }) {
       await lib.replace(mapId, next).catch(err);
     });
   }
-  async function removeMap() {
-    if (!await confirmBox("Usunąć mapę „" + map.name + "”? Tego nie da się cofnąć.", "Usuń")) return;
-    const id = mapId;
-    pending = {};
-    if (unsubMap) unsubMap();
-    unsubMap = null; mapId = null; map = null;
+  async function removeMap(id = mapId) {
+    if (typeof id !== "string") id = mapId;
+    if (!await confirmBox("Usunąć mapę „" + (index[id] || {}).name + "”? Tego nie da się cofnąć.", "Usuń")) return;
+    if (id === mapId) {
+      pending = {}; edited = false;
+      if (unsubMap) unsubMap();
+      unsubMap = null; mapId = null; map = null; undo = []; redo = [];
+    }
     try { if (pub.id === id) await pub.hide(); await lib.remove(id); } catch (e) { err(e); }
     if (!mapId) { setMap(null); renderTop(); renderEmpty(); renderPanel(); }
+  }
+
+  // ---------- biblioteka ----------
+
+  let unsubThumbs = null;
+  function showLib(on) {
+    inLib = on;
+    main.hidden = on; shelf.hidden = !on;
+    if (on) {
+      flush(); keepThumb();
+      if (!unsubThumbs) unsubThumbs = lib.onThumbs((t) => { thumbs = t; renderLib(); });
+      renderLib();
+    } else if (map) setTimeout(() => view.draw(), 0);
+    renderTop();
+  }
+  function renderLib() {
+    if (!inLib || !gm) return;
+    libraryView(shelf, { index, folders, thumbs, shown: pub.id, current: mapId, lib, err, createMap, openMap, removeMap, pickFolder, copy: copyMap });
+  }
+  async function copyMap(id) {
+    try {
+      flush();
+      const m = M.normalize(await lib.get(id)), copy = await lib.create({ ...m, name: (m.name + " (kopia)").slice(0, 48) }, (index[id] || {}).f);
+      if (thumbs[id]) lib.saveThumb(copy, thumbs[id]).catch(() => {});
+      toast("Kopia gotowa.");
+    } catch (e) { err(e); }
+
+  }
+  function pickFolder(id) {
+    const name = h("input", { type: "text", maxlength: "40", placeholder: "Nazwa nowego folderu" });
+    const go = async (f) => { dlg.close(); try { await lib.move(id, f); } catch (e) { err(e); } };
+    const dlg = h("dialog", { class: "parchment-dialog map-form" }, h("h2", { text: "Przenieś „" + (index[id] || {}).name + "”" }),
+      h("div", { class: "map-list" }, ...[["", "Bez folderu"], ...Object.entries(folders).map(([k, f]) => [k, f.n])].map(([k, t]) => h("button", { type: "button", class: "map-row" + (((index[id] || {}).f || "") === k ? " on" : ""), onclick: () => go(k) }, t))),
+      h("form", { class: "map-newfolder", onsubmit: async (e) => { e.preventDefault(); if (name.value.trim()) { try { go(await lib.addFolder(name.value.trim())); } catch (x) { err(x); } } } }, name, h("button", { type: "submit", class: "btn" }, "Nowy folder")),
+      h("div", { class: "row end" }, h("button", { type: "button", class: "btn", onclick: () => dlg.close() }, "Anuluj")));
+    dlg.addEventListener("close", () => dlg.remove());
+    hostDoc().body.append(dlg); dlg.showModal();
   }
 
   // ---------- narzędzia ----------
@@ -232,8 +312,8 @@ export function openMapWindow({ fb, session }) {
   const TOOLS = [
     ["move", "Ruch", "reka", "Pionki i drzwi. Przeciągnij pionek, kliknij drzwi, aby je otworzyć (1)"],
     ...(gm ? [["terrain", "Teren", "pedzel", "Malowanie terenu i podłóg (2)"], ["walls", "Ściany", "mur", "Ściany, drzwi i okna (3)"],
-      ["objects", "Obiekty", "krzeslo", "Drzewa, meble i dekoracje (4)"], ["tokens", "Pionki", "pion", "Postacie graczy, wrogowie i BN (5)"], ["fog", "Mgła", "mgla", "Odsłanianie mapy graczom (6)"]] : []),
-    ["ruler", "Miarka", "miarka", "Mierzenie odległości (" + (gm ? 7 : 2) + ")"],
+      ["objects", "Obiekty", "krzeslo", "Drzewa, meble i dekoracje (4)"], ["tokens", "Pionki", "pion", "Postacie graczy, wrogowie i BN (5)"], ["light", "Światło", "swieca", "Pora dnia i źródła światła (6)"], ["fog", "Mgła", "mgla", "Odsłanianie mapy graczom (7)"]] : []),
+    ["ruler", "Miarka", "miarka", "Mierzenie odległości (" + (gm ? 8 : 2) + ")"],
   ];
   function renderTools() {
     tools.replaceChildren(...TOOLS.map(([id, name, icon, title]) => h("button", { type: "button", class: "map-tool" + (tool === id ? " on" : ""), title, onclick: () => setTool(id) }, ico(icon), h("span", { text: name }))),
@@ -245,7 +325,7 @@ export function openMapWindow({ fb, session }) {
     tool = id;
     if (id !== "objects") st.obj = null;
     if (id !== "tokens") st.pawn = null;
-    if (sel && ((sel.kind === "ob" && id !== "objects") || (sel.kind === "tk" && id !== "move" && id !== "tokens"))) select(null);
+    if (sel && ((sel.kind === "ob" && id !== "objects" && id !== "light") || (sel.kind === "tk" && id !== "move" && id !== "tokens"))) select(null);
     if (id !== "ruler") ruler = null;
     renderTools(); renderPanel(); view.draw();
   }
@@ -266,7 +346,7 @@ export function openMapWindow({ fb, session }) {
   function renderPanel() {
     const keep = panel.scrollTop;
     const kids = !map ? [] : tool === "terrain" ? terrainPanel() : tool === "walls" ? wallPanel() : tool === "objects" ? objectPanel()
-      : tool === "tokens" ? tokenPanel() : tool === "fog" ? fogPanel() : tool === "ruler" ? rulerPanel() : movePanel();
+      : tool === "light" ? lightPanel() : tool === "tokens" ? tokenPanel() : tool === "fog" ? fogPanel() : tool === "ruler" ? rulerPanel() : movePanel();
     panel.replaceChildren(...kids.flat(Infinity).filter(Boolean));
     panel.scrollTop = keep;
   }
@@ -300,14 +380,37 @@ export function openMapWindow({ fb, session }) {
       btn("⟲ 15°", () => setR((s ? s.r || 0 : st.rot) - 15)), btn("⟳ 15°", () => setR((s ? s.r || 0 : st.rot) + 15)), btn("⟳ 90°", () => setR((s ? s.r || 0 : st.rot) + 90)),
       btn("Mniejszy", () => setS((s ? s.s || 1 : st.scale) / 1.15)), btn("Większy", () => setS((s ? s.s || 1 : st.scale) * 1.15)),
       btn("Odbij", () => { if (s) commit({ ["ob/" + sel.id]: { ...s, f: !s.f } }); else st.flip = !st.flip; view.draw(); }))];
-    const head = s ? [sec("Zaznaczony: " + (C.object(s.k)?.name || s.k)), props, h("div", { class: "map-btns" },
+    const def = s && C.object(s.k), q = st.find.trim().toLowerCase();
+    const list = C.OBJECTS.filter((o) => (q ? o.name.toLowerCase().includes(q) : o.group === st.group));
+    const head = s ? [sec("Zaznaczony: " + (C.object(s.k)?.name || s.k)), props, lightProps(s), h("div", { class: "map-btns" },
       btn("Na wierzch", () => order(1)), btn("Pod spód", () => order(-1)), btn("Kopia", () => { st.obj = s.k; st.rot = s.r || 0; st.scale = s.s || 1; st.flip = !!s.f; select(null); }), btn("Usuń", removeSel, { cls: "danger", title: "Delete" })), btn("Odznacz", () => select(null))]
       : st.obj ? [sec("Stawiasz: " + C.object(st.obj).name), props, check("Losowy obrót przyrody", st.randomRot, (v) => { st.randomRot = v; }), btn("Skończ stawianie", () => { st.obj = null; renderPanel(); view.draw(); }, { title: "Esc" })]
         : [hint("Wybierz obiekt i klikaj na mapie. Kliknij stojący obiekt, aby go zaznaczyć, przesunąć albo usunąć.")];
+    if (q && !list.length) head.push(hint("Nie ma takiego obiektu."));
     return [...head, check("Przyciągaj do siatki", st.snap, (v) => { st.snap = v; }),
-      h("select", { onchange: (e) => { st.group = e.target.value; renderPanel(); } }, ...groups.map((g) => h("option", { value: g, selected: g === st.group ? true : null }, g))),
-      h("div", { class: "map-objs" }, ...C.OBJECTS.filter((o) => o.group === st.group).map((o) => h("button", { type: "button", class: "map-obj" + (st.obj === o.id ? " on" : ""), title: o.name,
+      h("input", { type: "search", class: "map-find", placeholder: "Szukaj obiektu…", value: st.find, oninput: (e) => { st.find = e.target.value; renderPanel(); const f = panel.querySelector(".map-find"); f.focus(); f.setSelectionRange(f.value.length, f.value.length); } }),
+      q ? null : h("select", { onchange: (e) => { st.group = e.target.value; renderPanel(); panel.scrollTop = 0; } }, ...groups.map((g) => h("option", { value: g, selected: g === st.group ? true : null }, g))),
+      h("div", { class: "map-objs" }, ...list.filter((o) => !o.none).map((o) => h("button", { type: "button", class: "map-obj" + (st.obj === o.id ? " on" : ""), title: o.name,
         onclick: () => { st.obj = o.id; st.scale = 1; st.rot = 0; st.flip = false; select(null); root.focus(); } }, h("img", { src: C.objectURL(o.id), alt: "", loading: "lazy", draggable: "false" }), h("span", { text: o.name }))))];
+  }
+  // Światło zaznaczonego obiektu: każdy może świecić, a kominek da się zgasić.
+  function lightProps(o) {
+    const def = C.object(o.k), base = def && def.light, r = o.l ?? (base ? base.r : 0), col = o.lc || (base && base.c) || LIGHT_COLORS[0][0];
+    const up = (p) => { commit({ ["ob/" + sel.id]: { ...map.ob[sel.id], ...p } }); renderPanel(); renderTools(); };
+    return [check("Świeci", r > 0, (v) => up({ l: v ? (base && base.r) || 5 : 0 })), r > 0 ? [
+      h("label", { class: "map-field" }, "Zasięg (pola)", h("input", { type: "number", min: "1", max: "15", value: String(r), onchange: (e) => up({ l: M.clampInt(e.target.value, 1, 15) }) })),
+      colors(col, (c) => up({ lc: c }))] : null];
+  }
+  const colors = (cur, on) => h("div", { class: "map-colors" }, ...LIGHT_COLORS.map(([c, n]) => h("button", { type: "button", class: cur === c ? "on" : "", style: "background:" + c, title: n, "aria-label": n, onclick: () => on(c) })));
+  function lightPanel() {
+    const s = sel && sel.kind === "ob" ? map.ob[sel.id] : null, A = ambient(map);
+    return [sec("Pora dnia"), h("div", { class: "map-list two" }, ...AMBIENTS.map((a) => h("button", { type: "button", class: "map-row" + (A.id === a.id ? " on" : ""), onclick: () => { commit({ amb: a.rgb ? a.id : null }); renderPanel(); renderTools(); } }, h("i", { class: "map-amb", style: "background:rgb(" + (a.rgb || [250, 236, 190]).join(",") + ")" }), a.name))),
+      check("Ogień migocze", !map.nofl, (v) => { commit({ nofl: !v }); }),
+      s ? [sec("Zaznaczone: " + (C.object(s.k)?.name || s.k)), lightProps(s), h("div", { class: "map-btns" }, btn("Usuń", removeSel, { cls: "danger", title: "Delete" }), btn("Odznacz", () => select(null)))]
+        : [sec("Nowe światło"), h("label", { class: "map-field" }, "Zasięg (pola)", h("input", { type: "number", min: "1", max: "15", value: String(st.lightR), onchange: (e) => { st.lightR = M.clampInt(e.target.value, 1, 15); } })), colors(st.lightC, (c) => { st.lightC = c; renderPanel(); }),
+          hint("Kliknij mapę, aby dodać samo światło (gwiazdkę widzisz tylko Ty). Kliknij świecący obiekt, aby zmienić jego blask.")],
+      hint("Kominki, ogniska, świece, latarnie i kryształy świecą same. Pochodnię dasz pionkowi w jego ustawieniach. Ściany, zamknięte drzwi, skała i filary rzucają cień."),
+      map.fogOn && A.rgb && A.sight ? hint("W tej porze postacie odsłaniają mgłę tylko tam, gdzie pada światło.") : null];
   }
   function order(d) {
     const os = Object.values(map.ob).map((o) => o.o || 0);
@@ -332,6 +435,7 @@ export function openMapWindow({ fb, session }) {
       h("div", { class: "map-field" }, "Rozmiar", seg([[1, "1"], [2, "2"], [3, "3"], [4, "4"]], t.s || 1, (v) => up({ s: v }))),
       h("div", { class: "map-colors" }, ...C.PAWN_COLORS.map((c) => h("button", { type: "button", class: t.c === c ? "on" : "", style: "background:" + c, "aria-label": "Kolor obwódki", onclick: () => up({ c }) }))),
       check("Ukryty przed graczami", t.hid, (v) => up({ hid: v || null })), check("Pokonany", t.dead, (v) => up({ dead: v || null })),
+      h("label", { class: "map-field" }, "Światło", h("select", { onchange: (e) => up({ l: e.target.value || null }) }, h("option", { value: "", text: "Brak" }), ...C.TOKEN_LIGHTS.map((l) => h("option", { value: l.id, selected: t.l === l.id ? true : null }, l.name + " (" + l.m + " m)")))),
       h("div", { class: "map-btns" }, btn("Usuń pionek", removeSel, { cls: "danger", title: "Delete" }), btn("Odznacz", () => select(null)))];
   }
   function tokenRows() {
@@ -347,11 +451,11 @@ export function openMapWindow({ fb, session }) {
   }
   function tokenPanel() {
     const placed = new Set(Object.values(map.tk).map((t) => t.u).filter(Boolean));
-    const heroes = Object.entries(session.members).filter(([, m]) => !m.noChar);
+    const heroes = Object.entries(session ? session.members : {}).filter(([, m]) => !m.noChar);
     return [tokenProps(),
       sec("Postacie graczy"),
       heroes.length ? h("div", { class: "map-list" }, ...heroes.map(([uid, m]) => h("button", { type: "button", class: "map-row" + (st.pawn && st.pawn.u === uid ? " on" : ""), disabled: placed.has(uid) ? true : null,
-        onclick: () => { st.pawn = { u: uid, p: m.portrait, n: m.char || m.player }; select(null); } }, h("img", { src: portraitURL(m.portrait), alt: "" }), h("span", { text: (m.char || m.player) + (placed.has(uid) ? " (na mapie)" : "") })))) : hint("W kampanii nie ma jeszcze postaci graczy."),
+        onclick: () => { st.pawn = { u: uid, p: m.portrait, n: m.char || m.player }; select(null); } }, h("img", { src: portraitURL(m.portrait), alt: "" }), h("span", { text: (m.char || m.player) + (placed.has(uid) ? " (na mapie)" : "") })))) : hint(session ? "W kampanii nie ma jeszcze postaci graczy." : "Postacie graczy dodasz przy stole, po wejściu do kampanii."),
       sec("Wrogowie i BN"),
       check("Stawiaj jako ukryte", st.pawnHid, (v) => { st.pawnHid = v; }),
       h("div", { class: "map-objs" }, ...C.PAWNS.map((p) => h("button", { type: "button", class: "map-obj pawn" + (st.pawn && st.pawn.a === p.id ? " on" : ""), title: p.name,
@@ -377,8 +481,10 @@ export function openMapWindow({ fb, session }) {
   // Pola, które widzą podane pionki (łatka mgły).
   function sight(tokens, m = map) {
     if (!m.fogOn || !m.vis) return {};
-    const rows = {};
+    const rows = {}, A = ambient(m), lights = A.sight ? lightsOf(m) : null;
     for (const t of tokens) for (const [x, y] of M.visibleFrom(m, t, m.vis)) {
+      // po ciemku widać najbliższe pola i to, co oświetlone
+      if (lights && Math.max(Math.abs(x - t.x), Math.abs(y - t.y)) > A.sight && !litCell(m, lights, x, y, M.sees)) continue;
       const r = rows[y] ?? m.fog[y];
       if (r[x] !== "1") rows[y] = M.setChar(r, x, "1");
     }
@@ -390,8 +496,10 @@ export function openMapWindow({ fb, session }) {
   function tokenAt(p) {
     return Object.entries(map.tk).filter(([, t]) => { const s = t.s || 1; return Math.hypot(p.x - t.x - s / 2, p.y - t.y - s / 2) <= s / 2; }).sort((a, b) => (a[1].s || 1) - (b[1].s || 1) || !!a[1].dead - !!b[1].dead).map(([id]) => id)[0];
   }
-  function objectAt(p) {
+  function objectAt(p, lit) {
     return Object.entries(map.ob).filter(([, o]) => {
+      const def = C.object(o.k);
+      if (lit && !(o.l || (def && def.light))) return false;
       const { w, h: hh } = view.objBox(o), a = (-(o.r || 0) * Math.PI) / 180, dx = p.x - o.x, dy = p.y - o.y;
       return Math.abs(dx * Math.cos(a) - dy * Math.sin(a)) <= w / 2 && Math.abs(dx * Math.sin(a) + dy * Math.cos(a)) <= hh / 2;
     }).sort((a, b) => (C.object(b[1].k)?.layer ?? 1) - (C.object(a[1].k)?.layer ?? 1) || (b[1].o || 0) - (a[1].o || 0) || (a[0] < b[0] ? 1 : -1)).map(([id]) => id)[0];
@@ -452,7 +560,8 @@ export function openMapWindow({ fb, session }) {
       if (nums.length) t.n += " " + (Math.max(...nums) + 1);
       if (st.pawnHid) t.hid = true;
     }
-    commit({ ["tk/" + newId()]: t, ...(t.u ? sight([t]) : {}) });
+    const nid = newId();
+    commit({ ["tk/" + nid]: t, ...(t.u ? sight([t], { ...map, tk: { ...map.tk, [nid]: t } }) : {}) });
     renderTools(); renderPanel();
   }
 
@@ -554,7 +663,7 @@ export function openMapWindow({ fb, session }) {
     if (tool === "objects") {
       if (st.obj) {
         const q = snapPt(p);
-        const nat = C.object(st.obj).group === "Przyroda" && st.randomRot;
+        const nat = C.object(st.obj).nat && st.randomRot;
         const o = { k: st.obj, x: q.x, y: q.y, r: nat && !st.rot ? Math.floor(Math.random() * 24) * 15 : st.rot, s: nat ? Math.round(st.scale * (0.88 + Math.random() * 0.24) * 100) / 100 : st.scale };
         if (st.flip) o.f = true;
         commit({ ["ob/" + newId()]: o }); renderTools();
@@ -563,6 +672,15 @@ export function openMapWindow({ fb, session }) {
       const id = objectAt(p);
       select(id ? { kind: "ob", id } : null);
       if (id) { const o = map.ob[id]; drag = { kind: "object", id, dx: p.x - o.x, dy: p.y - o.y, moved: false }; }
+      return;
+    }
+    if (tool === "light") {
+      const id = objectAt(p, true);
+      if (id) { select({ kind: "ob", id }); const o = map.ob[id]; drag = { kind: "object", id, dx: p.x - o.x, dy: p.y - o.y, moved: false }; return; }
+      if (sel) { select(null); return; }
+      const o = { k: "swiatlo", x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10, r: 0, s: 1, l: st.lightR };
+      if (st.lightC !== LIGHT_COLORS[0][0]) o.lc = st.lightC;
+      commit({ ["ob/" + newId()]: o }); renderTools();
       return;
     }
     if (tool === "tokens") {
@@ -607,7 +725,7 @@ export function openMapWindow({ fb, session }) {
       if (t && to && (to.x !== t.x || to.y !== t.y)) {
         const s = t.s || 1;
         const n = { ...t, x: Math.max(0, Math.min(map.w - s, to.x)), y: Math.max(0, Math.min(map.h - s, to.y)) };
-        commit({ ["tk/" + drag.id]: n, ...(n.u ? sight([n]) : {}) });
+        commit({ ["tk/" + drag.id]: n, ...(n.u ? sight([n], { ...map, tk: { ...map.tk, [drag.id]: n } }) : {}) });
         flush(); renderTools(); renderPanel();
       }
       return;
@@ -745,14 +863,17 @@ export function openMapWindow({ fb, session }) {
   }
 
   function close() {
-    flush();
+    flush(); keepThumb();
     if (gm && map && mapId) pub.now(mapId, map);
+    if (unsubThumbs) unsubThumbs();
+    clearTimeout(remoteTimer);
     if (unsubMap) unsubMap();
     offs.forEach((f) => f());
     view.destroy();
   }
 
-  renderTop(); renderTools(); renderEmpty(); renderPanel();
-  win.map = { get map() { return map; }, get id() { return mapId; }, view, commit, openMap, setTool, st, lib }; // do testów w konsoli
+  renderTools(); renderEmpty(); renderPanel();
+  if (gm) showLib(inLib); else renderTop();
+  win.map = { get map() { return map; }, get id() { return mapId; }, view, commit, openMap, setTool, st, lib, session: session || null, showLib }; // do testów w konsoli
   return win;
 }

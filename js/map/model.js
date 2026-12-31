@@ -3,6 +3,7 @@
 // Mapa: { name, w, h, m (metry na pole), t: [wiersze terenu], fog: [wiersze "0"/"1", 1 = odsłonięte],
 //         fogOn, vis (wzrok postaci w polach, 0 = bez samoodsłaniania), wl: { "x_y_h" | "x_y_v": rodzaj ściany }, ob: { id: {k,x,y,r,s,f,o} },
 //         tk: { id: {n,x,y,s,u,p,a,c,sz,hid,dead} } }
+// amb: pora dnia (light.js), nofl: światła bez migotania. Obiekt: l = zasięg światła w polach (0 = zgaszone), lc = kolor. Pionek: l = rodzaj światła.
 // Krawędź "x_y_h" to górna krawędź pola (x, y), "x_y_v" to lewa. Obiekt: środek w polach.
 // Pionek: lewe górne pole i rozmiar s w polach; u = uid gracza, p = portret, a = rodzaj z katalogu.
 
@@ -26,7 +27,7 @@ export function normalize(d) {
   const w = clampInt(d.w, 1, MAX_SIDE), h = clampInt(d.h, 1, MAX_SIDE);
   const rows = (src, fill) => Array.from({ length: h }, (_, y) => String((src && src[y]) || "").padEnd(w, fill).slice(0, w));
   return {
-    name: String(d.name || "Mapa"), w, h, m: Number(d.m) || 2, fogOn: !!d.fogOn, vis: d.vis === undefined || d.vis === null ? 6 : clampInt(d.vis, 0, 30),
+    name: String(d.name || "Mapa"), w, h, m: Number(d.m) || 2, fogOn: !!d.fogOn, amb: d.amb || null, nofl: !!d.nofl, vis: d.vis === undefined || d.vis === null ? 6 : clampInt(d.vis, 0, 30),
     t: rows(d.t, "."), fog: rows(d.fog, "0"),
     wl: { ...(d.wl || {}) }, ob: { ...(d.ob || {}) }, tk: { ...(d.tk || {}) },
   };
@@ -53,7 +54,7 @@ export function edgeBetween(ax, ay, bx, by) {
 // więc nie da się ich podejrzeć nawet w bazie.
 export function playerView(map, id) {
   const vis = (x, y) => revealed(map, x, y);
-  const out = { id, name: map.name, w: map.w, h: map.h, m: map.m, t: {}, wl: {}, ob: {}, tk: {} };
+  const out = { id, name: map.name, w: map.w, h: map.h, m: map.m, amb: map.amb || null, nofl: map.nofl || null, t: {}, wl: {}, ob: {}, tk: {} };
   map.t.forEach((row, y) => { out.t[y] = [...row].map((c, x) => (vis(x, y) ? c : FOG)).join(""); });
   for (const [k, v] of Object.entries(map.wl)) if (edgeCells(k).some(([x, y]) => vis(x, y))) out.wl[k] = v;
   for (const [k, o] of Object.entries(map.ob)) {
@@ -76,7 +77,7 @@ export function playerView(map, id) {
 // Najmniejszy zestaw zmian między dwiema wersjami: { ścieżka: wartość | null }.
 export function diffView(prev, next) {
   const upd = {};
-  for (const k of ["id", "name", "w", "h", "m"]) if (prev[k] !== next[k]) upd[k] = next[k];
+  for (const k of ["id", "name", "w", "h", "m", "amb", "nofl"]) if ((prev[k] ?? null) !== (next[k] ?? null)) upd[k] = next[k] ?? null;
   for (const g of ["t", "wl", "ob", "tk"]) {
     const a = prev[g] || {}, b = next[g] || {};
     for (const k of Object.keys(b)) if (!same(a[k], b[k])) upd[g + "/" + k] = b[k];
@@ -89,6 +90,13 @@ function same(a, b) {
   if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
   const ka = Object.keys(a).filter((k) => a[k] != null), kb = Object.keys(b).filter((k) => b[k] != null);
   return ka.length === kb.length && ka.every((k) => a[k] === b[k]);
+}
+
+// Czy dwie wersje mapy mają tę samą treść (własny zapis wraca z bazy jako echo).
+export function equal(a, b) {
+  for (const k of ["name", "w", "h", "m", "fogOn", "vis", "amb", "nofl"]) if ((a[k] || null) !== (b[k] || null)) return false;
+  if (a.t.some((r, y) => r !== b.t[y]) || a.fog.some((r, y) => r !== b.fog[y])) return false;
+  return ["wl", "ob", "tk"].every((g) => { const ka = Object.keys(a[g]); return ka.length === Object.keys(b[g]).length && ka.every((k) => same(a[g][k], b[g][k])); });
 }
 
 // ---------- ruch i widzenie ----------
