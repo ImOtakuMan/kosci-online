@@ -2,10 +2,11 @@
 //
 // Mapa: { name, w, h, m (metry na pole), t: [wiersze terenu], fog: [wiersze "0"/"1", 1 = odsłonięte],
 //         fogOn, vis (wzrok postaci w polach, 0 = bez samoodsłaniania), wl: { "x_y_h" | "x_y_v": rodzaj ściany }, ob: { id: {k,x,y,r,s,f,o} },
-//         tk: { id: {n,x,y,s,u,p,a,c,sz,hid,dead} } }
+//         tk: { id: {n,x,y,s,u,p,a,i,cid,c,sz,hid,dead} } }
 // amb: pora dnia (light.js), nofl: światła bez migotania. Obiekt: l = zasięg światła w polach (0 = zgaszone), lc = kolor. Pionek: l = rodzaj światła.
 // Krawędź "x_y_h" to górna krawędź pola (x, y), "x_y_v" to lewa. Obiekt: środek w polach.
-// Pionek: lewe górne pole i rozmiar s w polach; u = uid gracza, p = portret, a = rodzaj z katalogu.
+// Pionek: lewe górne pole i rozmiar s w polach; u = uid gracza, p = portret, a = rodzaj z katalogu,
+// i = własny obrazek (miniatura), cid = karta BN Mistrza Gry (npc.js).
 
 import { terrain, wallType, object, FOG } from "./catalog.js";
 
@@ -67,7 +68,7 @@ export function playerView(map, id) {
   for (const [k, t] of Object.entries(map.tk)) {
     if (t.hid || !tokenCells(t).some(([x, y]) => vis(x, y))) continue;
     const c = { ...t };
-    delete c.hid;
+    delete c.hid; delete c.cid;
     if (!t.u) delete c.sz; // Szybkość wrogów zna tylko Mistrz Gry
     out.tk[k] = c;
   }

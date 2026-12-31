@@ -47,7 +47,7 @@ export function modePicker(options, initial, labels = {}, disabled = false) {
 
 // opts: { test: {key,label,value}, who, kind: "roll"|"request", isGM,
 //         fixed: {diff, dm, mod, mode} | null  (narzucone przez GM),
-//         onSubmit({diff, dm, mod, target, mode}) }
+//         mode: wstępny tryb, onSubmit({diff, dm, mod, target, mode}) }
 export function openTestDialog(opts) {
   const fixed = opts.fixed || null;
   const st = { mod: fixed ? fixed.mod || 0 : 0 };

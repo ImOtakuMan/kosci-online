@@ -12,7 +12,7 @@ const dock = () => {
   return d;
 };
 
-// opts: { id, title, icon (nazwa z assets/stol/ikony), body (Node), width, height, onClose }
+// opts: { id, title, icon (nazwa z assets/stol/ikony), body (Node), width, height, x, y (domyślnie środek z przesunięciem), onClose }
 export function openWindow(opts) {
   if (open.has(opts.id)) {
     const w = open.get(opts.id);
@@ -34,8 +34,8 @@ export function openWindow(opts) {
   Object.assign(el.style, {
     width: W + "px",
     height: H + "px",
-    left: Math.max(10, Math.min(vw - W - 10, (vw - W) / 2 + n * 28)) + "px",
-    top: Math.max(10, 60 + n * 28) + "px",
+    left: Math.max(10, Math.min(vw - W - 10, opts.x ?? (vw - W) / 2 + n * 28)) + "px",
+    top: Math.max(10, opts.y ?? 60 + n * 28) + "px",
   });
   document.body.append(el);
 

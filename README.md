@@ -80,6 +80,17 @@ Wyniki losuje przeglądarka, a reguły bazy pilnują, kto co czyta. Rozstrzygani
 - Prywatne wiadomości: GM pisze do jednego albo kilku graczy, gracz tylko do GM. Prawy przycisk na portrecie → „Wyślij prywatną wiadomość”. Nowa wiadomość daje cichy dźwięk i kopertę z licznikiem przy portrecie nadawcy.
 - Każdy czyta tylko swoją skrzynkę (`inbox/{uid}`), pilnują tego reguły bazy.
 
+## Karty postaci niezależnych
+
+Każde konto ma bibliotekę kart BN i potworów, wspólną dla wszystkich kampanii, które prowadzi. Otwiera ją przycisk „Karty BN” na ekranie startowym, „Postacie niezależne” w lobby i to samo w „Narzędziach GM” przy stole. Gracze nie mają do kart dostępu.
+
+- **Foldery:** karty układa się w folderach (np. na przygodę albo walkę), z szukaniem i przeciąganiem. Menu folderu otwiera wszystkie jego karty naraz (do 8).
+- **Karta** ma układ bloku postaci niezależnej z podręcznika: Szybkość, cechy i Żywotność w jednym rzędzie, niżej stany, broń, umiejętności, pancerz, Cechy Stworzeń, talenty, ekwipunek, czary i notatki. Pusta Żywotność liczy się z cech. Poza edycją puste działy są ukryte.
+- **W grze:** każda karta to osobne okno, więc w walce może być otwartych kilka obok siebie. Kliknięcie cechy albo kostki przy umiejętności rzuca test, miecze przy broni rzucają obrażenia (k10 + broń). Przełącznik „Rzuty: jawne / ukryte” decyduje, czy widzą je gracze.
+- **Kopie:** „Zrób kopie…” robi do 12 ponumerowanych kart z własną Żywotnością.
+- **Na mapie:** kartę stawia się z jej menu albo z narzędzia „Pionki”. Kliknięcie takiego pionka otwiera kartę; ta sama karta postawiona drugi raz robi swoją kopię. Powiązanie pionka z kartą zna tylko Mistrz Gry.
+- **Portret** (gotowy albo z pliku) można pokazać graczom, z imieniem albo bez.
+
 ## Mapa taktyczna
 
 Mapa z polami (domyślnie jedno pole to 2 m) otwiera się w osobnym oknie przyciskiem „Mapa”. Strzałką na pasku okna każde okno (mapę, kartę, czary, notatki) można wyciągnąć poza przeglądarkę, na przykład na drugi monitor; zamknięcie albo ponowne kliknięcie strzałki wkłada je z powrotem. Strona ze stołem musi pozostać otwarta.
@@ -175,6 +186,8 @@ Nowy system to nowy moduł z tymi samymi funkcjami (`blank`, `normalize`, `deriv
 | `js/systems/*` | zasady systemów RPG |
 | `js/ui/sheet.js`, `js/ui/window.js`, `js/ui/test-dialog.js` | karta postaci, okna pływające, okno testu |
 | `js/map/*`, `js/ui/map-window.js`, `mapa.css` | mapa taktyczna: katalog kafli i obiektów, model (ruch, wzrok, wersja dla graczy), rysowanie, zapis, okno edytora |
+| `js/npc.js`, `js/ui/npc.js`, `bn.css` | karty postaci niezależnych: zapis na koncie, okna kart, biblioteka |
+| `js/folders.js`, `js/ui/library.js` | wspólna półka z folderami (mapy i karty BN) |
 | pozostałe `js/ui/*` | postać, karty graczy, tacka z kośćmi, kronika, skórki |
 | `js/app.js` | przełączanie widoków i łączenie modułów |
 
