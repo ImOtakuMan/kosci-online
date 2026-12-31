@@ -166,10 +166,6 @@ class SideBurn {
     const n = this.data.list.length;
     this.noise = new Float32Array(n);
     for (let i = 0; i < n; i++) this.noise[i] = 0.72 + Math.random() * 0.28;
-    // tlące się iskierki, które zostają po wypaleniu
-    this.specks = [];
-    const core = Array.from(this.data.list).filter((p) => this.data.alpha[p] > 220);
-    for (let i = 0; i < Math.min(28, core.length / 150); i++) this.specks.push({ p: core[(Math.random() * core.length) | 0], ph: Math.random() * 6.28, sp: 0.8 + Math.random() * 1.8 });
     this.glow = document.createElement("canvas");
     this.glow.width = W; this.glow.height = H;
     this.wave = document.createElement("canvas"); // fala światła biegnąca po liniach
@@ -188,9 +184,15 @@ class SideBurn {
     if (!this.finalDrawn || !done) this.render(t);
     if (done && !this.finalDrawn) this.finalDrawn = true;
     this.renderEmber(t, done);
-    // podczas wypalania płynnie, potem żar tli się wolniej (oszczędnie)
-    if (done && !this.waveOn(t)) this.timer = setTimeout(() => requestAnimationFrame(() => this.loop()), 90);
-    else requestAnimationFrame(() => this.loop());
+    // podczas wypalania płynnie, w czasie fali około 30 klatek na sekundę, a poza nią znak jest nieruchomy
+    // i do następnej fali nic nie liczy (dawniej rysował się bez przerwy i zacinał stronę)
+    const quiet = t - this.data.end - 0.6 > 2.6 && !this.sparks.length && !this.smoke.length;
+    if (!done || !quiet) requestAnimationFrame(() => this.loop());
+    else {
+      const since = t - this.data.end - 3.6;
+      const next = this.waveOn(t) ? 0.033 : since < 0 ? -since : WAVE_EVERY - (since % WAVE_EVERY);
+      this.timer = setTimeout(() => requestAnimationFrame(() => this.loop()), Math.max(33, next * 1000 + 5));
+    }
   }
 
   render(t) {
@@ -309,13 +311,6 @@ class SideBurn {
     if (warm > 0.005) { g.globalAlpha = warm; g.drawImage(this.glow, 0, 0); }
     if (lit > 0 && this.waveOn(t)) this.drawWave(g, t);
     g.globalAlpha = 1;
-    const cool = Math.min(1, Math.max(0, (t - 2) / 4));
-    for (const s of this.specks) {
-      if (t < time[s.p] + 0.8) continue;
-      const f = 0.5 + 0.5 * Math.sin(t * s.sp + s.ph);
-      g.fillStyle = "rgba(255," + (110 + 70 * f | 0) + ",40," + (0.18 + 0.42 * f) * (0.5 + 0.5 * cool) + ")";
-      g.beginPath(); g.arc(s.p % W, (s.p / W) | 0, (1 + f * 1.6) * this.u, 0, 6.29); g.fill();
-    }
     g.globalCompositeOperation = "source-over";
   }
 
