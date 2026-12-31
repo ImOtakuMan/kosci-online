@@ -94,9 +94,9 @@ Mapa z polami (domyślnie jedno pole to 2 m) otwiera się w osobnym oknie przyci
 - **Pionki:** postacie graczy (portret i Szybkość z karty), wrogowie i BN z automatyczną numeracją; rozmiar, kolor, ukrycie, pokonany.
 - **Mgła wojny:** odsłanianie pędzlem albo prostokątem i samo odsłanianie tego, co widzą postacie po ruchu (ściany i zamknięte drzwi zasłaniają).
 - **Ruch:** pionki przesuwa tylko Mistrz Gry. Zaznaczony pionek pokazuje zasięg Chodu i Biegu, a przeciąganie liczy pola i metry. Kliknięcie drzwi je otwiera albo zamyka.
-- Ctrl+Z i Ctrl+Y cofają i ponawiają, cyfry 1–8 zmieniają narzędzie, kółko przybliża, prawy przycisk przesuwa mapę.
+- Ctrl+Z i Ctrl+Y cofają i ponawiają, cyfry 1–9 zmieniają narzędzie, kółko przybliża, prawy przycisk przesuwa mapę.
 
-**Gracze** widzą mapę dopiero po „Pokaż graczom”: mogą ją przesuwać, przybliżać, mierzyć miarką i sprawdzać zasięg postaci. Do bazy, którą czytają (`lobbies/{kod}/map`), trafiają tylko odsłonięte pola, bez ukrytych pionków i bez Szybkości wrogów.
+**Gracze** widzą mapę dopiero po „Pokaż graczom”: mogą ją przesuwać, przybliżać, mierzyć miarką i sprawdzać zasięg postaci. **Wskazywanie:** każdy przy stole może pokazać miejsce na mapie narzędziem „Wskaż”, przez Alt i kliknięcie albo przytrzymanie pustego pola. Wszyscy widzą przez 4,5 s krąg z imieniem w kolorze danej osoby, a gdy miejsce jest poza ekranem, strzałkę przy krawędzi (`lobbies/{kod}/pings/{uid}`). Do bazy, którą gracze czytają (`lobbies/{kod}/map`), trafiają tylko odsłonięte pola, bez ukrytych pionków i bez Szybkości wrogów.
 
 ## Ustawienia
 

@@ -111,6 +111,18 @@
             "$y": { ".validate": "newData.isString() && newData.val().length <= 100" }
           }
         },
+        "pings": {
+          ".read": "auth != null && root.child('lobbies').child($code).child('members').child(auth.uid).exists()",
+          "$uid": {
+            ".write": "auth != null && auth.uid == $uid && root.child('lobbies').child($code).child('members').child(auth.uid).exists()",
+            ".validate": "newData.hasChildren(['m', 'x', 'y', 'ts'])",
+            "m": { ".validate": "newData.isString() && newData.val().length <= 40" },
+            "x": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100" },
+            "y": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100" },
+            "ts": { ".validate": "newData.val() == now" },
+            "$other": { ".validate": false }
+          }
+        },
         "show": {
           ".read": "auth != null && root.child('lobbies').child($code).child('meta/gm').val() == auth.uid",
           ".write": "auth != null && root.child('lobbies').child($code).child('meta/gm').val() == auth.uid",

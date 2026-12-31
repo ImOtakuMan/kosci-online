@@ -38,7 +38,7 @@ export function openSettings(o) {
         check("Dźwięki stołu", s.sound, (v) => { setSettings({ sound: v }); render(); }),
         s.sound ? [range("Głośność stołu", s.volume, (v) => setSettings({ volume: v })),
           check("Stukanie kości", s.dice, (v) => setSettings({ dice: v })),
-          check("Sygnały", s.alerts, (v) => setSettings({ alerts: v }), "wiadomość, prośba o test, nowy gracz"),
+          check("Sygnały", s.alerts, (v) => setSettings({ alerts: v }), "wiadomość, prośba o test, nowy gracz, wskazanie na mapie"),
           h("div", { class: "set-play" }, h("span", { text: "Posłuchaj:" }), btn("Kości", play(() => [0, 90, 210].forEach((t) => setTimeout(() => clack(0.9), t))), "small"), btn("Szczęście", play(luckySound), "small"), btn("Pech", play(unluckySound), "small"), btn("Wiadomość", play(messageSound), "small"), btn("Koło zodiaku", play(() => wheelSound(18 * 125, 5200)), "small"))] : null,
         head("Nastroje i muzyka"),
         check("Graj nastroje, muzykę i efekty Mistrza Gry", !a.mute, (v) => { amb({ mute: !v }); render(); }),

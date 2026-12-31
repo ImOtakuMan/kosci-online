@@ -186,6 +186,14 @@ export function messageSound() {
 
 addEventListener("pointerdown", ensureAudio, { once: true });
 
+// Wskazanie na mapie: dwa krótkie, wznoszące się tony.
+export function pingSound() {
+  if (!ready() || !settings.alerts) return;
+  const t = actx.currentTime + 0.02;
+  tone("sine", 660, t, 0.22, 0.09);
+  tone("sine", 990, t + 0.09, 0.3, 0.08);
+}
+
 // Twoja kolej w walce: krótki sygnał rogu (dwa niskie dźwięki w górę).
 export function turnSound() {
   if (!ready() || !settings.alerts) return;

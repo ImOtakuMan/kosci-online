@@ -122,6 +122,12 @@ export class Session extends EventTarget {
     on("locks", (s) => { this.locks = s.val() || {}; this.emit("change"); });
     on("astro/cur", (s) => { this.star = s.val(); this.emit("star", this.star); });
     on("ambient", (s) => { this.ambient = s.val(); this.emit("ambient", this.ambient); });
+    // Wskazania innych osób na mapie (własne okno mapy rysuje od razu); stare z bazy pomijamy.
+    const onPing = (s) => {
+      const p = s.val();
+      if (p && s.key !== this.uid && this.fb.serverNow() - p.ts < 5000) this.emit("ping", { uid: s.key, m: String(p.m), x: Number(p.x), y: Number(p.y) });
+    };
+    this.unsubs.push(db.onChildAdded(this.ref("pings"), onPing, () => {}), db.onChildChanged(this.ref("pings"), onPing, () => {}));
     this.unsubs.push(db.onValue(this.ref("map"), (s) => { this.map = s.val(); this.emit("map", this.map); }, () => {}));
     on("sfx", (s) => { if (s.val()) this.emit("sfx", s.val()); });
     on("kicked/" + this.uid, (s) => { if (s.exists()) this.emit("kicked"); });
@@ -139,6 +145,11 @@ export class Session extends EventTarget {
     }));
     // statusy „łączy się ponownie” / „offline” zależą od czasu, więc odświeżamy co kilka sekund
     this.ticker = setInterval(() => this.emit("change"), 5000);
+  }
+
+  sendPing(m, x, y) {
+    const r = (n) => Math.round(n * 100) / 100;
+    return this.fb.db.set(this.ref("pings/" + this.uid), { m, x: r(x), y: r(y), ts: this.fb.TS() });
   }
 
   // Obrazki pokazane graczom: Mistrz Gry widzi wszystkie, gracz wspólny („all”) i swój.

@@ -10,7 +10,7 @@ import { RollService } from "./rolls.js";
 import { Table } from "./table.js";
 import { TABLES, tableById, paintTable, textureReady, loadTexture } from "./tables.js";
 import { system } from "./systems/index.js";
-import { ensureAudio, messageSound, turnSound, pageSound, joinSound } from "./sound.js";
+import { ensureAudio, pingSound, messageSound, turnSound, pageSound, joinSound } from "./sound.js";
 import { portraitURL } from "./portraits.js";
 import { h, hostDoc, $, toast, confirmBox, popMenu, crownSVG, ico } from "./ui/dom.js";
 import { askCharacter, charTile } from "./ui/character.js";
@@ -423,6 +423,7 @@ function wireSession() {
   if (getWindow("map")) getWindow("map").close(); // warsztat map z ekranu startowego nie zna tej kampanii
   s.addEventListener("map", (e) => { if (s === session) onMap(e.detail); });
   s.addEventListener("gmchange", () => { for (const id of ["map", "pictures", "pic"]) if (getWindow(id)) getWindow(id).close(); }); // okno GM i gracza to dwa różne widoki
+  s.addEventListener("ping", (e) => { if (s === session) onPing(e.detail); });
   s.addEventListener("show", () => { if (s === session) onPicture(); });
   s.addEventListener("ambient", (e) => {
     if (s !== session) return;
@@ -745,6 +746,16 @@ function onMap(m) {
   const id = m ? m.id : null;
   if (id && id !== mapShown && !session.isGM && view === "session") { pageSound(); toast("Mistrz Gry wyłożył mapę „" + m.name + "”. Otwórz ją przyciskiem „Mapa”."); ping("Stół do kości", "Mistrz Gry wyłożył mapę „" + m.name + "”."); }
   mapShown = id;
+}
+
+// ---------- wskazania na mapie, gdy jej okno jest zamknięte ----------
+let pingNote = 0;
+function onPing(p) {
+  const w = getWindow("map");
+  if (view !== "session" || (w && !w.minimized && w.map.id === p.m) || Date.now() - pingNote < 6000) return;
+  pingNote = Date.now();
+  pingSound();
+  toast((p.uid === session.meta.gm ? "Mistrz Gry" : nameOf(session.members[p.uid] || {})) + " wskazuje miejsce na mapie. Otwórz ją przyciskiem „Mapa”.");
 }
 
 // ---------- obrazki od Mistrza Gry ----------

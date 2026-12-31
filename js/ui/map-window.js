@@ -11,6 +11,8 @@ import * as C from "../map/catalog.js";
 import * as M from "../map/model.js";
 import { MapLibrary, MapPublisher } from "../map/store.js";
 import { AMBIENTS, LIGHT_COLORS, ambient, lightsOf, litCell } from "../map/light.js";
+import { drawPing, pingColor, PING_MS } from "../map/pings.js";
+import { getSettings, pingSound } from "../sound.js";
 import { libraryView } from "./map-library.js";
 import { portraitURL } from "../portraits.js";
 
@@ -40,7 +42,7 @@ export function openMapWindow({ fb, session }) {
 
   const canvas = h("canvas", { class: "map-canvas" });
   const empty = h("div", { class: "map-empty" });
-  const view = new MapView(canvas, { gm, overlay });
+  const view = new MapView(canvas, { gm, overlay: (g, v, dpr) => { g.save(); overlay(g, v, dpr); g.restore(); drawPings(g, v, dpr); } });
   view.under = drawRange;
   const panel = h("div", { class: "map-panel" });
   const tools = h("div", { class: "map-tools" });
@@ -314,6 +316,7 @@ export function openMapWindow({ fb, session }) {
     ...(gm ? [["terrain", "Teren", "pedzel", "Malowanie terenu i podłóg (2)"], ["walls", "Ściany", "mur", "Ściany, drzwi i okna (3)"],
       ["objects", "Obiekty", "krzeslo", "Drzewa, meble i dekoracje (4)"], ["tokens", "Pionki", "pion", "Postacie graczy, wrogowie i BN (5)"], ["light", "Światło", "swieca", "Pora dnia i źródła światła (6)"], ["fog", "Mgła", "mgla", "Odsłanianie mapy graczom (7)"]] : []),
     ["ruler", "Miarka", "miarka", "Mierzenie odległości (" + (gm ? 8 : 2) + ")"],
+    ...(session ? [["ping", "Wskaż", "strzala", "Pokaż wszystkim miejsce na mapie (" + (gm ? 9 : 3) + "). Z każdym narzędziem działa też Alt i kliknięcie"]] : []),
   ];
   function renderTools() {
     tools.replaceChildren(...TOOLS.map(([id, name, icon, title]) => h("button", { type: "button", class: "map-tool" + (tool === id ? " on" : ""), title, onclick: () => setTool(id) }, ico(icon), h("span", { text: name }))),
@@ -346,7 +349,7 @@ export function openMapWindow({ fb, session }) {
   function renderPanel() {
     const keep = panel.scrollTop;
     const kids = !map ? [] : tool === "terrain" ? terrainPanel() : tool === "walls" ? wallPanel() : tool === "objects" ? objectPanel()
-      : tool === "light" ? lightPanel() : tool === "tokens" ? tokenPanel() : tool === "fog" ? fogPanel() : tool === "ruler" ? rulerPanel() : movePanel();
+      : tool === "light" ? lightPanel() : tool === "tokens" ? tokenPanel() : tool === "fog" ? fogPanel() : tool === "ruler" ? rulerPanel() : tool === "ping" ? pingPanel() : movePanel();
     panel.replaceChildren(...kids.flat(Infinity).filter(Boolean));
     panel.scrollTop = keep;
   }
@@ -478,6 +481,54 @@ export function openMapWindow({ fb, session }) {
     return [hint("Przeciągnij po mapie, aby zmierzyć odległość. Pole po skosie liczy się jak zwykłe."), hint("Jedno pole to " + fmtM(map.m) + ".")];
   }
 
+  function pingPanel() {
+    return [gm && pub.id !== mapId ? hint("Gracze nie widzą teraz tej mapy. Kliknij „Pokaż graczom”, żeby móc na niej wskazywać.") : null,
+      hint("Kliknij miejsce na mapie, a wszyscy przy stole zobaczą tam pulsujący krąg z Twoim imieniem. Komu to miejsce nie mieści się na ekranie, temu strzałka pokaże kierunek."),
+      hint("Bez zmiany narzędzia: Alt i kliknięcie, a w „Ruchu” także przytrzymanie palca lub przycisku myszy na pustym polu.")];
+  }
+
+  // ---------- wskazywanie ----------
+
+  const pings = new Map(); // uid → { x, y, at, color, name }
+  let pingAt = 0, hold = null;
+  function addPing(uid, x, y) {
+    const m = session.members[uid] || {}, boss = uid === session.meta.gm;
+    pings.set(uid, { x, y, at: performance.now(), color: pingColor(uid, session.meta.gm, Object.keys(session.members)), name: boss ? "Mistrz Gry" : (!m.noChar && m.char) || m.player || "Gracz" });
+    pingSound(); view.draw();
+    setTimeout(() => view.draw(), PING_MS + 30); // przy „Mniej animacji” nic innego nie zdjęłoby kręgu
+  }
+  function sendPing(p) {
+    if (!session || !map || p.x < 0 || p.y < 0 || p.x > map.w || p.y > map.h || Date.now() - pingAt < 300) return;
+    if (gm && pub.id !== mapId) { toast("Gracze nie widzą teraz tej mapy. Najpierw kliknij „Pokaż graczom”."); return; }
+    pingAt = Date.now();
+    addPing(session.uid, p.x, p.y);
+    session.sendPing(mapId, p.x, p.y).catch(() => toast("Nie udało się wskazać miejsca innym.", "err"));
+  }
+  if (session) {
+    const onPing = ({ detail: p }) => { if (map && p.m === mapId && !inLib && !win.minimized) addPing(p.uid, p.x, p.y); };
+    session.addEventListener("ping", onPing);
+    offs.push(() => session.removeEventListener("ping", onPing));
+  }
+  function drawPings(g, v, dpr) {
+    if (!pings.size) return;
+    const now = performance.now(), { w, h: hh } = v.size, { x, y, z } = v.cam, calm = getSettings().calm;
+    for (const [uid, p] of pings) {
+      const age = now - p.at;
+      if (age >= PING_MS) { pings.delete(uid); continue; }
+      g.save(); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawPing(g, { x: (p.x - x) * z, y: (p.y - y) * z, z, w, h: hh, age, color: p.color, name: p.name, calm });
+      g.restore();
+      if (!calm) v.moving = true;
+    }
+  }
+  // Przytrzymanie w jednym miejscu też wskazuje.
+  const dropHold = () => { if (hold) { clearTimeout(hold.t); hold = null; } };
+  function startHold(p, s) {
+    if (!session) return;
+    dropHold();
+    hold = { ...s, t: setTimeout(() => { hold = null; drag = null; canvas.classList.remove("panning"); sendPing(p); }, 550) };
+  }
+
   // Pola, które widzą podane pionki (łatka mgły).
   function sight(tokens, m = map) {
     if (!m.fogOn || !m.vis) return {};
@@ -580,8 +631,9 @@ export function openMapWindow({ fb, session }) {
     const s = pos(e), p = view.toCell(s.sx, s.sy);
     if (e.pointerType === "touch") {
       touches.set(e.pointerId, s);
-      if (touches.size === 2) { if (stroke) end(); drag = null; view.drag = null; view.ghost = null; const [a, b] = [...touches.values()]; pinch = { d: Math.hypot(a.sx - b.sx, a.sy - b.sy), mx: (a.sx + b.sx) / 2, my: (a.sy + b.sy) / 2 }; return; }
+      if (touches.size === 2) { dropHold(); if (stroke) end(); drag = null; view.drag = null; view.ghost = null; const [a, b] = [...touches.values()]; pinch = { d: Math.hypot(a.sx - b.sx, a.sy - b.sy), mx: (a.sx + b.sx) / 2, my: (a.sy + b.sy) / 2 }; return; }
     }
+    if (e.button === 0 && !space && session && (e.altKey || tool === "ping")) { e.preventDefault(); sendPing(p); return; }
     if (e.button !== 0 || space) { drag = { kind: "pan", ...s }; canvas.classList.add("panning"); return; }
     down(p, s, e);
   });
@@ -590,6 +642,7 @@ export function openMapWindow({ fb, session }) {
     const s = pos(e), p = view.toCell(s.sx, s.sy);
     hover = p;
     if (touches.has(e.pointerId)) touches.set(e.pointerId, s);
+    if (hold && Math.hypot(s.sx - hold.sx, s.sy - hold.sy) > 7) dropHold();
     if (pinch && touches.size === 2) {
       const [a, b] = [...touches.values()], d = Math.hypot(a.sx - b.sx, a.sy - b.sy), mx = (a.sx + b.sx) / 2, my = (a.sy + b.sy) / 2;
       view.pan(mx - pinch.mx, my - pinch.my); view.zoomAt(d / (pinch.d || 1), mx, my); pinch = { d, mx, my }; return;
@@ -601,6 +654,7 @@ export function openMapWindow({ fb, session }) {
     view.draw();
   });
   const release = (e) => {
+    dropHold();
     touches.delete(e.pointerId);
     if (pinch) { if (touches.size < 2) pinch = null; return; }
     if (!drag) return;
@@ -625,13 +679,14 @@ export function openMapWindow({ fb, session }) {
       const id = tokenAt(p);
       if (id) {
         select({ kind: "tk", id });
-        if (gm) { const t = map.tk[id]; drag = { kind: "token", id, dx: p.x - t.x, dy: p.y - t.y, from: { x: t.x, y: t.y }, zone: reachOf(t) }; }
+        if (gm) { const t = map.tk[id]; drag = { kind: "token", id, dx: p.x - t.x, dy: p.y - t.y, from: { x: t.x, y: t.y }, zone: reachOf(t) }; } else startHold(p, s);
         return;
       }
       const door = gm && doorAt(p);
       if (door) { commit({ ["wl/" + door]: map.wl[door] === "drzwi" ? "drzwi_otw" : "drzwi" }); renderTools(); return; }
       if (sel) select(null);
       drag = { kind: "pan", ...s }; canvas.classList.add("panning");
+      startHold(p, s);
       return;
     }
     if (tool === "ruler") { ruler = { a: p, b: p }; drag = { kind: "ruler" }; view.draw(); return; }
@@ -863,7 +918,7 @@ export function openMapWindow({ fb, session }) {
   }
 
   function close() {
-    flush(); keepThumb();
+    dropHold(); flush(); keepThumb();
     if (gm && map && mapId) pub.now(mapId, map);
     if (unsubThumbs) unsubThumbs();
     clearTimeout(remoteTimer);
