@@ -86,13 +86,15 @@ Mapa z polami (domyślnie jedno pole to 2 m) otwiera się w osobnym oknie przyci
 
 **Mistrz Gry** ma bibliotekę map na swoim koncie (wspólną dla wszystkich jego kampanii) i edytor:
 
-- **Teren:** 24 bezszwowe tekstury (przyroda, woda, podłogi, dachy) malowane pędzlem, prostokątem albo wypełnieniem. Granice naturalnych terenów mieszają się same, podłogi mają równe krawędzie. Trudny teren kosztuje 2 pola ruchu.
+- **Warsztat map:** przycisk na ekranie startowym (oraz „Mapy na sesję” w lobby) otwiera bibliotekę bez rozpoczynania sesji. Mapy układa się w folderach, z miniaturami i szukaniem; mapę można przeciągnąć na inny folder. Przygotowane mapy czekają pod przyciskiem „Mapa” w każdej kampanii.
+- **Teren:** 36 bezszwowych tekstur (przyroda, góry, woda, podłogi, dachy) malowane pędzlem, prostokątem albo wypełnieniem. Granice naturalnych terenów mieszają się same, podłogi mają równe krawędzie. Trudny teren kosztuje 2 pola ruchu.
 - **Ściany:** mur, ściana drewniana i murek linią albo całym pokojem; drzwi, okna i kraty na krawędzi pola.
-- **Obiekty:** drzewa, meble, podziemia i miasto; obracanie (R), skala, odbicie, kolejność.
+- **Obiekty:** około 190 w grupach: las, bagno, góry, jaskinia, filary do sklepienia, lochy, świątynia, wnętrza, miasto i port, obóz i wojna, magia; szukanie po nazwie, obracanie (R), skala, odbicie, kolejność.
+- **Światło:** pora dnia (dzień, zmierzch, noc, ciemność) i światła, które rzucają cienie za ścianami, zamkniętymi drzwiami, skałą i filarami. Kominki, świece, latarnie i kryształy świecą same, każdemu obiektowi można nadać zasięg i kolor, a pionkowi dać świecę, pochodnię albo latarnię. Po ciemku samo odsłanianie mgły działa tylko tam, gdzie pada światło.
 - **Pionki:** postacie graczy (portret i Szybkość z karty), wrogowie i BN z automatyczną numeracją; rozmiar, kolor, ukrycie, pokonany.
 - **Mgła wojny:** odsłanianie pędzlem albo prostokątem i samo odsłanianie tego, co widzą postacie po ruchu (ściany i zamknięte drzwi zasłaniają).
 - **Ruch:** pionki przesuwa tylko Mistrz Gry. Zaznaczony pionek pokazuje zasięg Chodu i Biegu, a przeciąganie liczy pola i metry. Kliknięcie drzwi je otwiera albo zamyka.
-- Ctrl+Z i Ctrl+Y cofają i ponawiają, cyfry 1–7 zmieniają narzędzie, kółko przybliża, prawy przycisk przesuwa mapę.
+- Ctrl+Z i Ctrl+Y cofają i ponawiają, cyfry 1–8 zmieniają narzędzie, kółko przybliża, prawy przycisk przesuwa mapę.
 
 **Gracze** widzą mapę dopiero po „Pokaż graczom”: mogą ją przesuwać, przybliżać, mierzyć miarką i sprawdzać zasięg postaci. Do bazy, którą czytają (`lobbies/{kod}/map`), trafiają tylko odsłonięte pola, bez ukrytych pionków i bez Szybkości wrogów.
 

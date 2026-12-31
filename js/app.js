@@ -416,6 +416,7 @@ function wireSession() {
     if (lastStarSeen !== undefined && sign && sign.n !== lastStarSeen && comms) comms.system("Nad światem rozbłysnął znak: " + sign.name + ".", "session");
     lastStarSeen = sign ? sign.n : 0;
   });
+  if (getWindow("map")) getWindow("map").close(); // warsztat map z ekranu startowego nie zna tej kampanii
   s.addEventListener("map", (e) => { if (s === session) onMap(e.detail); });
   s.addEventListener("gmchange", () => { if (getWindow("map")) getWindow("map").close(); }); // okno GM i gracza to dwa różne widoki
   s.addEventListener("ambient", (e) => {
@@ -530,6 +531,7 @@ function renderLobby() {
       h("h3", { class: "sub-h", text: "Ustawienia Mistrza Gry" }),
       h("form", { class: "join-form", onsubmit: (e) => { e.preventDefault(); session.setName(nameIn.value.trim() || "Kampania").then(() => toast("Zapisano nazwę kampanii.")); } },
         nameIn, h("button", { type: "submit", class: "btn" }, "Zmień nazwę")),
+      h("div", { class: "row" }, h("button", { type: "button", class: "btn", onclick: () => { pageSound(); openMapWindow({ fb, session }); } }, ico("mapa"), " Mapy na sesję")),
       h("div", { class: "field-label", text: "Wygląd stołu" }),
       tablePicker());
   }
@@ -1439,6 +1441,7 @@ $("lockBtn").addEventListener("click", () => {
     .then(() => toast(on ? "Zablokowano rzuty graczy. Ty nadal możesz rzucać." : "Gracze mogą znowu rzucać."))
     .catch((e) => toast(e.message, "err"));
 });
+$("mapsHomeBtn").addEventListener("click", () => { pageSound(); openMapWindow({ fb, session: null }); });
 $("mapBtn").addEventListener("click", () => { if (session) { pageSound(); openMapWindow({ fb, session }); } });
 $("spellsBtn").addEventListener("click", () => {
   if (!session) return;
