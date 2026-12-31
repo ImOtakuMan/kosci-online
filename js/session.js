@@ -103,6 +103,7 @@ export class Session extends EventTarget {
     on("meta", (s) => {
       const prev = this.meta;
       this.meta = s.val();
+      if (!prev || !this.meta || prev.gm !== this.meta.gm) this.watchShow();
       this.loaded.meta = true;
       if (prev && this.meta && prev.state !== this.meta.state) this.emit("statechange", this.meta.state);
       if (prev && this.meta && prev.gm !== this.meta.gm) this.emit("gmchange", this.meta.gm);
@@ -139,6 +140,21 @@ export class Session extends EventTarget {
     // statusy „łączy się ponownie” / „offline” zależą od czasu, więc odświeżamy co kilka sekund
     this.ticker = setInterval(() => this.emit("change"), 5000);
   }
+
+  // Obrazki pokazane graczom: Mistrz Gry widzi wszystkie, gracz wspólny („all”) i swój.
+  watchShow() {
+    (this.showOffs || []).forEach((f) => f());
+    this.show = {};
+    const listen = (p, set) => this.fb.db.onValue(this.ref(p), (s) => { set(s.val()); this.emit("show"); }, () => {});
+    this.showOffs = this.isGM ? [listen("show", (v) => { this.show = v || {}; })]
+      : ["all", this.uid].map((k) => listen("show/" + k, (v) => { this.show = { ...this.show, [k]: v }; }));
+  }
+  // uids puste: obrazek dla wszystkich (zastępuje też te pokazane pojedynczym graczom).
+  showPicture({ id, img, name }, uids = []) {
+    const rec = { id, img, name: name || null, ts: this.fb.TS() };
+    return uids.length ? this.fb.db.update(this.ref("show"), Object.fromEntries(uids.map((u) => [u, rec]))) : this.fb.db.set(this.ref("show"), { all: rec });
+  }
+  hidePicture(to) { return this.fb.db.remove(this.ref("show/" + to)); }
 
   // Status połączenia gracza: online, reconnecting albo offline.
   statusOf(uid) {
@@ -284,6 +300,8 @@ export class Session extends EventTarget {
   close() {
     this.unsubs.forEach((u) => u());
     this.unsubs = [];
+    (this.showOffs || []).forEach((u) => u());
+    this.showOffs = [];
     clearInterval(this.ticker);
   }
 }

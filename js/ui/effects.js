@@ -11,7 +11,7 @@ export function playLuck(kind, frame, canvas, center) {
   const s = getSettings();
   if (kind === "lucky") luckySound(); else unluckySound();
   const I = s.intensity;
-  if (I <= 0.01) return;
+  if (I <= 0.01 || s.calm) return;
   if (running) running.stop();
 
   const timers = [];

@@ -3,6 +3,7 @@
 // po zmianie ścian albo położenia. Klatka to samo składanie obrazków, więc migotanie nic nie kosztuje.
 
 import { object, wallType, TOKEN_LIGHTS } from "./catalog.js";
+import { getSettings } from "../sound.js";
 
 // Mnożnik koloru mapy bez światła. sight: ile pól widać bez światła (samoodsłanianie mgły).
 export const AMBIENTS = [
@@ -168,7 +169,7 @@ export class Lighting {
     const vis = lights.filter((l) => l.x + l.r > x && l.x - l.r < x1 && l.y + l.r > y && l.y - l.r < y1);
     const alive = new Set(lights.map((l) => l.key));
     for (const k of this.sprites.keys()) if (!alive.has(k)) this.sprites.delete(k);
-    const now = performance.now() / 1000, calm = !!map.nofl || !A.rgb;
+    const now = performance.now() / 1000, calm = !!map.nofl || !A.rgb || getSettings().calm;
     const glow = vis.map((l) => {
       const sp = this.sprite(map, l), s = sp.seed;
       const f = l.f && !calm ? 0.93 + 0.045 * Math.sin(now * 7.1 + s) + 0.035 * Math.sin(now * 12.7 + s * 2.3) + 0.03 * Math.sin(now * 3.3 + s) : 1;

@@ -1,7 +1,8 @@
 // Dźwięki stołu (syntetyczne, bez plików): stukanie kości, Szczęście, Pech i powiadomienie o wiadomości.
-// Ustawienia (dźwięk, głośność, intensywność efektów, trzęsienie) są w localStorage pod „kosci.fx”.
+// Ustawienia tej przeglądarki (localStorage „kosci.fx”): sound i volume (dźwięki stołu), dice (stukanie kości), alerts (sygnały),
+// intensity i shake (efekty Szczęścia i Pecha), wave (fala na znaku), calm (mniej animacji), notify (powiadomienia systemowe).
 
-const DEFAULTS = { sound: true, volume: 0.8, intensity: 0.8, shake: true };
+const DEFAULTS = { sound: true, volume: 0.8, dice: true, alerts: true, intensity: 0.8, shake: true, wave: true, calm: false, notify: false };
 let settings = loadSettings();
 let actx = null;
 let master = null;
@@ -19,6 +20,12 @@ function loadSettings() {
 
 export function getSettings() { return { ...settings }; }
 
+// klasa „calm” na stronie wyłącza animacje w CSS
+const markCalm = () => document.documentElement.classList.toggle("calm", !!settings.calm);
+markCalm();
+
+export function resetSettings() { setSettings(DEFAULTS); }
+
 export function setSettings(patch) {
   settings = { ...settings, ...patch };
   settings.volume = Math.max(0, Math.min(1, Number(settings.volume) || 0));
@@ -26,6 +33,7 @@ export function setSettings(patch) {
   localStorage.setItem("kosci.fx", JSON.stringify(settings));
   localStorage.setItem("kosci.sound", settings.sound ? "1" : "0");
   if (master) master.gain.value = settings.volume;
+  markCalm();
   ensureAudio();
 }
 
@@ -64,7 +72,7 @@ const MATERIALS = {
 };
 
 export function clack(strength, material = "bone") {
-  if (!ready()) return;
+  if (!ready() || !settings.dice) return;
   const now = performance.now();
   if (now - lastFrame > 16) { lastFrame = now; thisFrame = 0; }
   if (thisFrame++ > 2) return;
@@ -135,7 +143,7 @@ export function playSample(name, vol = 1, { force = false } = {}) {
 
 // Dźwięki interfejsu: kartka przy otwieraniu karty i notatek, dzwonek przy dołączeniu gracza.
 export const pageSound = () => playSample("strona", 0.45);
-export const joinSound = () => playSample("dzwonek", 0.35);
+export const joinSound = () => (settings.alerts ? playSample("dzwonek", 0.35) : Promise.resolve(false));
 
 // Szczęście: krótki, jasny akord dzwonków w górę i moneta rzucona na stół karczmy.
 export function luckySound() {
@@ -170,7 +178,7 @@ export function unluckySound() {
 
 // Nowa prywatna wiadomość: cichy, podwójny dźwięk dzwoneczka.
 export function messageSound() {
-  if (!ready()) return;
+  if (!ready() || !settings.alerts) return;
   const t = actx.currentTime + 0.02;
   tone("sine", 1174.7, t, 0.35, 0.06);
   tone("sine", 1568, t + 0.12, 0.45, 0.05);
@@ -180,7 +188,7 @@ addEventListener("pointerdown", ensureAudio, { once: true });
 
 // Twoja kolej w walce: krótki sygnał rogu (dwa niskie dźwięki w górę).
 export function turnSound() {
-  if (!ready()) return;
+  if (!ready() || !settings.alerts) return;
   const t = actx.currentTime + 0.02;
   tone("sawtooth", 196, t, 0.32, 0.05);
   tone("triangle", 196, t, 0.32, 0.12);

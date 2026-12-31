@@ -111,6 +111,19 @@
             "$y": { ".validate": "newData.isString() && newData.val().length <= 100" }
           }
         },
+        "show": {
+          ".read": "auth != null && root.child('lobbies').child($code).child('meta/gm').val() == auth.uid",
+          ".write": "auth != null && root.child('lobbies').child($code).child('meta/gm').val() == auth.uid",
+          "$to": {
+            ".read": "auth != null && root.child('lobbies').child($code).child('members').child(auth.uid).exists() && ($to == 'all' || $to == auth.uid)",
+            ".validate": "newData.hasChildren(['id', 'img', 'ts']) && newData.child('id').isString() && newData.child('id').val().length <= 40 && newData.child('img').isString() && newData.child('img').val().length <= 700000 && (newData.child('img').val().beginsWith('data:image/') || newData.child('img').val().beginsWith('assets/obrazki/')) && newData.child('ts').isNumber()",
+            "name": { ".validate": "newData.isString() && newData.val().length <= 60" },
+            "id": { ".validate": true },
+            "img": { ".validate": true },
+            "ts": { ".validate": true },
+            "$other": { ".validate": false }
+          }
+        },
         "rerollAsks": {
           ".read": "auth != null && root.child('lobbies').child($code).child('members').child(auth.uid).exists()",
           ".indexOn": ["ts"],

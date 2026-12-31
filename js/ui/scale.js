@@ -12,6 +12,9 @@ const MIN = 0.7;
 
 export const SCALE_CHOICES = [
   ["auto", "Automatycznie (zalecane)"],
+  ["1.5", "150%"],
+  ["1.25", "125%"],
+  ["1.1", "110%"],
   ["1", "100%"],
   ["0.9", "90%"],
   ["0.8", "80%"],
@@ -38,7 +41,7 @@ function autoZoom() {
 
 export function applyScale() {
   const pref = getScalePref();
-  const z = pref === "auto" ? autoZoom() : Math.min(1, Math.max(0.5, Number(pref) || 1));
+  const z = pref === "auto" ? autoZoom() : Math.min(1.5, Math.max(0.5, Number(pref) || 1));
   const root = document.documentElement;
   root.style.zoom = z === 1 ? "" : String(z);
   root.style.setProperty("--vh", innerHeight / z / 100 + "px");
