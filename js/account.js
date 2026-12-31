@@ -78,6 +78,13 @@ export class Account {
     this.profile = null;
   }
 
+  // Firebase wymaga potwierdzenia obecnym hasłem.
+  async changePassword(current, next) {
+    const { auth, authMod } = this.fb, u = auth.currentUser;
+    await authMod.reauthenticateWithCredential(u, authMod.EmailAuthProvider.credential(u.email, current));
+    await authMod.updatePassword(u, next);
+  }
+
   setSkin(id) {
     if (!this.profile) return Promise.resolve();
     this.profile.skin = id;

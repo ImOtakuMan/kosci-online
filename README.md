@@ -94,9 +94,24 @@ Mapa z polami (domyślnie jedno pole to 2 m) otwiera się w osobnym oknie przyci
 - **Pionki:** postacie graczy (portret i Szybkość z karty), wrogowie i BN z automatyczną numeracją; rozmiar, kolor, ukrycie, pokonany.
 - **Mgła wojny:** odsłanianie pędzlem albo prostokątem i samo odsłanianie tego, co widzą postacie po ruchu (ściany i zamknięte drzwi zasłaniają).
 - **Ruch:** pionki przesuwa tylko Mistrz Gry. Zaznaczony pionek pokazuje zasięg Chodu i Biegu, a przeciąganie liczy pola i metry. Kliknięcie drzwi je otwiera albo zamyka.
-- Ctrl+Z i Ctrl+Y cofają i ponawiają, cyfry 1–8 zmieniają narzędzie, kółko przybliża, prawy przycisk przesuwa mapę.
+- Ctrl+Z i Ctrl+Y cofają i ponawiają, cyfry 1–9 zmieniają narzędzie, kółko przybliża, prawy przycisk przesuwa mapę.
 
-**Gracze** widzą mapę dopiero po „Pokaż graczom”: mogą ją przesuwać, przybliżać, mierzyć miarką i sprawdzać zasięg postaci. Do bazy, którą czytają (`lobbies/{kod}/map`), trafiają tylko odsłonięte pola, bez ukrytych pionków i bez Szybkości wrogów.
+**Gracze** widzą mapę dopiero po „Pokaż graczom”: mogą ją przesuwać, przybliżać, mierzyć miarką i sprawdzać zasięg postaci. **Wskazywanie:** każdy przy stole może pokazać miejsce na mapie narzędziem „Wskaż”, przez Alt i kliknięcie albo przytrzymanie pustego pola. Wszyscy widzą przez 4,5 s krąg z imieniem w kolorze danej osoby, a gdy miejsce jest poza ekranem, strzałkę przy krawędzi (`lobbies/{kod}/pings/{uid}`). Do bazy, którą gracze czytają (`lobbies/{kod}/map`), trafiają tylko odsłonięte pola, bez ukrytych pionków i bez Szybkości wrogów.
+
+## Ustawienia
+
+Przycisk „Ustawienia” jest na ekranie startowym, w lobby i przy stole. Poza kontem dotyczą tylko tej przeglądarki.
+
+- **Dźwięk:** dźwięki stołu z głośnością, osobno stukanie kości i sygnały, nastroje i muzyka z własną głośnością, próbki do posłuchania.
+- **Wygląd:** rozmiar strony (automatyczny albo 70–150%), pełny ekran, siła efektów Szczęścia i Pecha, trzęsienie, fala światła na znaku, „Mniej animacji” dla słabszego komputera.
+- **Powiadomienia:** powiadomienie systemowe, gdy strona jest w tle (prośba o test, prywatna wiadomość, nowa mapa, obrazek).
+- **Konto:** wygląd kości, zmiana hasła, wylogowanie.
+
+## Obrazki dla graczy
+
+Mistrz Gry otwiera je z „Narzędzia GM”. Dodaje własne obrazki (plik, przeciągnięcie, Ctrl+V) albo bierze gotowe portrety potworów i postaci, wybiera, komu je pokazać (wszystkim lub wybranym graczom), i klika „Pokaż”. Graczowi obrazek otwiera się sam, a potem czeka pod przyciskiem „Obrazek”, dopóki Mistrz Gry go nie schowa.
+
+Obrazki są zmniejszane w przeglądarce (najwyżej 1400 px i ok. 420 kB) i leżą na koncie Mistrza Gry (`users/{uid}/pics`). Gracze dostają kopię dopiero po pokazaniu (`lobbies/{kod}/show/{all lub uid}`); obrazek dla jednego gracza widzi tylko on i Mistrz Gry.
 
 ## Mistrz Gry
 

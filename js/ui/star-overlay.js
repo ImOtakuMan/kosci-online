@@ -7,7 +7,7 @@
 import { h, pageRect } from "./dom.js";
 import { uiZoom } from "./scale.js";
 import { STAR_SIGNS, starSign } from "../starsigns.js";
-import { wheelSound, burnSound } from "../sound.js";
+import { getSettings, wheelSound, burnSound } from "../sound.js";
 
 export const WHEEL_MS = 7200; // obrót koła + chwila na wynik
 const SPIN_MS = 5200;
@@ -241,6 +241,8 @@ class SideBurn {
 
   // Po wypaleniu co WAVE_EVERY sekund jasna fala przebiega po liniach w kolejności wypalania.
   waveOn(t) {
+    const s = getSettings();
+    if (s.calm || !s.wave) return false;
     const since = t - this.data.end - 3.6; // pierwsza fala 2 s po wypaleniu
     return since > 0 && (since % WAVE_EVERY) < WAVE_LEN + 0.3;
   }

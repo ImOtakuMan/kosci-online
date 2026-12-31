@@ -45,6 +45,7 @@
       <h1 class="bar-title">Stół do kości</h1>
       <span class="spacer"></span>
       <span class="who-chip">Zalogowano: <b id="meNick"></b></span>
+      <button class="btn small settings-btn" type="button" title="Dźwięk, wygląd, powiadomienia i konto"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg><span>Ustawienia</span></button>
       <button id="logoutBtn" class="btn small ghost" type="button">Wyloguj</button>
     </header>
     <div class="home-grid">
@@ -104,6 +105,7 @@
       <button class="btn small copyLink" type="button">Kopiuj zaproszenie</button>
       <span class="spacer"></span>
       <span class="conn"></span>
+      <button class="btn small settings-btn" type="button" title="Dźwięk, wygląd, powiadomienia i konto"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg><span>Ustawienia</span></button>
       <button class="btn small ghost backBtn" type="button">Wyjdź</button>
     </header>
     <div class="lobby-grid">
@@ -131,6 +133,7 @@
       <span class="conn"></span>
       <button id="sheetBtn" class="btn small" type="button">Karta postaci</button>
       <button id="mapBtn" class="btn small" type="button" title="Mapa taktyczna" hidden><span class="ui-ico" style="--ico:url('assets/stol/ikony/mapa.png')" aria-hidden="true"></span>Mapa</button>
+      <button id="picBtn" class="btn small lit" type="button" title="Obrazek pokazany przez Mistrza Gry" hidden><span class="ui-ico painted" style="--ico:url('assets/stol/ikony/zwoj.png')" aria-hidden="true"></span>Obrazek</button>
       <button id="spellsBtn" class="btn small" type="button" title="Czary: rzut na Język Magiczny, splatanie, składniki" hidden>✦ Czary</button>
       <button id="notesBtn" class="btn small" type="button" title="Twoje prywatne notatki z tej kampanii">Notatki</button>
       <button id="astroBtn" class="btn small icon astro-btn" type="button" title="Znaki gwiezdne"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M12 3.5l1.7 6.8 6.8 1.7-6.8 1.7-1.7 6.8-1.7-6.8L3.5 12l6.8-1.7z" fill="currentColor"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/><circle cx="6.5" cy="17.5" r=".8" fill="currentColor"/></svg></button>
@@ -140,7 +143,7 @@
       <button id="gmToolsBtn" class="btn small" type="button" hidden>Narzędzia GM ▾</button>
       <button id="tableBtn" class="btn small" type="button" hidden>Wygląd stołu</button>
       <button id="skinBtn" class="btn small" type="button">Moje kości</button>
-      <button id="soundBtn" class="btn small icon" type="button" title="Ustawienia: dźwięk, efekty i rozmiar strony">⚙</button>
+      <button class="btn small settings-btn" type="button" title="Dźwięk, wygląd, powiadomienia i konto"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg><span>Ustawienia</span></button>
       <button id="endBtn" class="btn small danger" type="button" hidden>Zakończ sesję</button>
       <button class="btn small ghost backBtn" type="button">Wyjdź</button>
     </header>

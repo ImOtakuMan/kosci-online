@@ -1,7 +1,7 @@
 // Sterownik aplikacji: wybiera widok (logowanie, start, wybór postaci, lobby kampanii, sesja)
 // i łączy go z modułami logiki (account, characters, session, rolls) oraz wyglądu (table, ui/*).
 
-import { SCALE_CHOICES, getScalePref, setScalePref } from "./ui/scale.js"; // najpierw: rozmiar strony przed układaniem
+import "./ui/scale.js"; // najpierw: rozmiar strony przed układaniem
 import { initFirebase } from "./firebase.js";
 import { Account, authError } from "./account.js";
 import { Library, SheetStore, SheetMirror, newCharacter } from "./characters.js";
@@ -10,7 +10,7 @@ import { RollService } from "./rolls.js";
 import { Table } from "./table.js";
 import { TABLES, tableById, paintTable, textureReady, loadTexture } from "./tables.js";
 import { system } from "./systems/index.js";
-import { ensureAudio, getSettings, setSettings, luckySound, unluckySound, messageSound, turnSound, pageSound, joinSound, wheelSound, burnSound } from "./sound.js";
+import { ensureAudio, pingSound, messageSound, turnSound, pageSound, joinSound } from "./sound.js";
 import { portraitURL } from "./portraits.js";
 import { h, hostDoc, $, toast, confirmBox, popMenu, crownSVG, ico } from "./ui/dom.js";
 import { askCharacter, charTile } from "./ui/character.js";
@@ -23,6 +23,8 @@ import { createSheet } from "./ui/sheet.js";
 import { openTestDialog, MODES, signed } from "./ui/test-dialog.js";
 import { openSpells } from "./ui/spells.js";
 import { openMapWindow } from "./ui/map-window.js";
+import { openPictures, showPicture } from "./ui/pictures.js";
+import { openSettings, ping } from "./ui/settings.js";
 import * as W from "./systems/wfrp4.js";
 import { Messages, nameOf } from "./messages.js";
 import { createComms } from "./ui/comms.js";
@@ -370,6 +372,8 @@ function closeSession() {
   groupDefs.clear();
   closeAllWindows();
   mapShown = null;
+  picSeen = "";
+  $("picBtn").hidden = true;
   rolls = null;
   session = null;
   sessionBuilt = false;
@@ -418,7 +422,9 @@ function wireSession() {
   });
   if (getWindow("map")) getWindow("map").close(); // warsztat map z ekranu startowego nie zna tej kampanii
   s.addEventListener("map", (e) => { if (s === session) onMap(e.detail); });
-  s.addEventListener("gmchange", () => { if (getWindow("map")) getWindow("map").close(); }); // okno GM i gracza to dwa różne widoki
+  s.addEventListener("gmchange", () => { for (const id of ["map", "pictures", "pic"]) if (getWindow(id)) getWindow(id).close(); }); // okno GM i gracza to dwa różne widoki
+  s.addEventListener("ping", (e) => { if (s === session) onPing(e.detail); });
+  s.addEventListener("show", () => { if (s === session) onPicture(); });
   s.addEventListener("ambient", (e) => {
     if (s !== session) return;
     ambient.set(e.detail);
@@ -738,8 +744,40 @@ function renderMapBtn() {
 function onMap(m) {
   renderMapBtn();
   const id = m ? m.id : null;
-  if (id && id !== mapShown && !session.isGM && view === "session") { pageSound(); toast("Mistrz Gry wyłożył mapę „" + m.name + "”. Otwórz ją przyciskiem „Mapa”."); }
+  if (id && id !== mapShown && !session.isGM && view === "session") { pageSound(); toast("Mistrz Gry wyłożył mapę „" + m.name + "”. Otwórz ją przyciskiem „Mapa”."); ping("Stół do kości", "Mistrz Gry wyłożył mapę „" + m.name + "”."); }
   mapShown = id;
+}
+
+// ---------- wskazania na mapie, gdy jej okno jest zamknięte ----------
+let pingNote = 0;
+function onPing(p) {
+  const w = getWindow("map");
+  if (view !== "session" || (w && !w.minimized && w.map.id === p.m) || Date.now() - pingNote < 6000) return;
+  pingNote = Date.now();
+  pingSound();
+  toast((p.uid === session.meta.gm ? "Mistrz Gry" : nameOf(session.members[p.uid] || {})) + " wskazuje miejsce na mapie. Otwórz ją przyciskiem „Mapa”.");
+}
+
+// ---------- obrazki od Mistrza Gry ----------
+let picSeen = "";
+// Gracz widzi najnowszy z obrazków: wspólny albo pokazany tylko jemu.
+function currentPicture() {
+  if (session.isGM) return null;
+  return [session.show.all, session.show[session.uid]].filter((p) => p && p.img).sort((a, b) => (b.ts || 0) - (a.ts || 0))[0] || null;
+}
+function onPicture() {
+  const p = currentPicture(), key = p ? p.id + "|" + p.ts : "";
+  $("picBtn").hidden = !p;
+  if (key === picSeen) return;
+  picSeen = key;
+  if (!p) { if (getWindow("pic")) getWindow("pic").close(); return; }
+  // świeżo pokazany otwiera się sam; po wejściu do kampanii czeka pod przyciskiem
+  if (fb.serverNow() - (p.ts || 0) > 60000) { if (getWindow("pic")) showPicture(p); return; }
+  pageSound();
+  showPicture(p);
+  const what = p.name ? "Mistrz Gry pokazuje: " + p.name + "." : "Mistrz Gry pokazuje obrazek.";
+  if (comms) comms.system(what, "session");
+  ping("Stół do kości", what);
 }
 
 // ---------- czary (postać z polem „Mag” na karcie) ----------
@@ -902,7 +940,7 @@ function renderRequests() {
   for (const [id, r] of mine) {
     if (seenRequests.has(id)) continue;
     seenRequests.add(id);
-    if (fb.serverNow() - (r.ts || 0) < 60000) { turnSound(); comms && comms.system("Mistrz Gry prosi Cię o test: " + requestDesc(r), "request"); }
+    if (fb.serverNow() - (r.ts || 0) < 60000) { turnSound(); comms && comms.system("Mistrz Gry prosi Cię o test: " + requestDesc(r), "request"); ping("Prośba o test", requestDesc(r)); }
   }
   // Prośba do mnie: duża karta na środku stołu (nie da się jej przeoczyć) i migający tytuł karty przeglądarki.
   const overlay = $("requestOverlay");
@@ -1333,6 +1371,7 @@ function startComms() {
     if (!fresh) return;
     messageSound();
     toast("Nowa prywatna wiadomość od: " + msg.fromName);
+    ping("Stół do kości", "Nowa prywatna wiadomość od: " + msg.fromName);
   });
   messages.addEventListener("chat", (e) => {
     const m = messages.chat.find((x) => x.id === e.detail.id);
@@ -1362,45 +1401,6 @@ function trackSystem() {
   const gm = session.meta?.gm;
   if (lastGM && gm && gm !== lastGM) comms.system("Mistrzem Gry jest teraz " + nameOf(session.members[gm]) + ".", "gm");
   lastGM = gm;
-}
-
-// ---------- ustawienia dźwięku i efektów ----------
-
-function openSettings() {
-  const s = getSettings();
-  const sound = h("input", { type: "checkbox" }); sound.checked = s.sound;
-  const vol = h("input", { type: "range", min: "0", max: "100", value: String(Math.round(s.volume * 100)) });
-  const inten = h("input", { type: "range", min: "0", max: "100", value: String(Math.round(s.intensity * 100)) });
-  const shake = h("input", { type: "checkbox" }); shake.checked = s.shake;
-  const volOut = h("output", { text: vol.value + "%" });
-  const intOut = h("output", { text: inten.value + "%" });
-  const apply = () => {
-    setSettings({ sound: sound.checked, volume: vol.value / 100, intensity: inten.value / 100, shake: shake.checked });
-    volOut.textContent = vol.value + "%";
-    intOut.textContent = inten.value + "%";
-  };
-  [sound, vol, inten, shake].forEach((el) => el.addEventListener("input", apply));
-  const scaleSel = h("select", { onchange: () => setScalePref(scaleSel.value) },
-    ...SCALE_CHOICES.map(([v, label]) => h("option", { value: v, text: label })));
-  scaleSel.value = getScalePref();
-  const dlg = h("dialog", { class: "parchment-dialog settings-dialog" },
-    h("h2", {}, ico("ustawienia"), "Ustawienia"),
-    h("label", { class: "range-row" }, h("span", { text: "Rozmiar strony" }), scaleSel),
-    h("p", { class: "muted", text: "Automatycznie: na mniejszych ekranach strona sama się zmniejsza, tak jakby przeglądarka była oddalona, żeby cały stół mieścił się na ekranie." }),
-    h("label", { class: "check" }, sound, " Dźwięk"),
-    h("label", { class: "range-row" }, h("span", { text: "Głośność" }), vol, volOut),
-    h("label", { class: "range-row" }, h("span", { text: "Siła efektów Szczęścia i Pecha" }), inten, intOut),
-    h("label", { class: "check" }, shake, " Trzęsienie stołu przy Pechu"),
-    h("p", { class: "muted", text: "Ustawienia dotyczą tylko tej przeglądarki. Efekty to sama oprawa: nie zmieniają wyniku ani toczenia kości." }),
-    h("div", { class: "row end" },
-      h("button", { type: "button", class: "btn", onclick: () => { ensureAudio(); luckySound(); } }, "Posłuchaj: Szczęście"),
-      h("button", { type: "button", class: "btn", onclick: () => { ensureAudio(); unluckySound(); } }, "Posłuchaj: Pech"),
-      h("button", { type: "button", class: "btn", onclick: () => { ensureAudio(); wheelSound(18 * 125, 5200); } }, "Posłuchaj: koło zodiaku"),
-      h("button", { type: "button", class: "btn", onclick: () => { ensureAudio(); burnSound(6.6); } }, "Posłuchaj: wypalanie znaku"),
-      h("button", { type: "button", class: "btn primary", onclick: () => dlg.close() }, "Gotowe")));
-  dlg.addEventListener("close", () => dlg.remove());
-  hostDoc().body.append(dlg);
-  dlg.showModal();
 }
 
 // ---------- przyciski w nagłówkach ----------
@@ -1472,6 +1472,7 @@ $("gmToolsBtn").addEventListener("click", (e) => {
     { label: "Test grupowy…", icon: "druzyna", onclick: startGroupTest },
     { label: "Test przeciwstawny…", icon: "szala", onclick: startOpposedTest },
     { label: "Wiadomość do kilku graczy…", icon: "list", onclick: () => comms && comms.compose([]) },
+    { label: "Obrazki dla graczy…", icon: "zwoj", onclick: () => { pageSound(); openPictures(fb, session); } },
     { label: "Notatki Mistrza Gry", icon: "ksiega", onclick: () => { pageSound(); openGmNotes(fb, session); } },
   ]);
 });
@@ -1496,7 +1497,8 @@ function openSkins() {
   });
 }
 $("skinBtn").addEventListener("click", openSkins);
-$("soundBtn").addEventListener("click", openSettings);
+document.querySelectorAll(".settings-btn").forEach((b) => b.addEventListener("click", () => openSettings({ account, ambient, onAmbient: renderAmbient, onSkins: openSkins, onLogout: () => $("logoutBtn").click() })));
+$("picBtn").addEventListener("click", () => { const p = session && currentPicture(); if (p) { pageSound(); showPicture(p); } });
 
 setPlayerActions({
   openSheet: (uid) => openSheetWindow(uid),

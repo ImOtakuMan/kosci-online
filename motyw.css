@@ -8,7 +8,6 @@
   --img-corner: url("assets/stol/naroznik.png");
   --img-frame: url("assets/stol/rama.png");
   --ico-mail: url("assets/stol/ikony/list.png");
-  --ico-cog: url("assets/stol/ikony/ustawienia.png");
   --ico-die: url("assets/stol/ikony/kosc.png");
   --ico-book: url("assets/stol/ikony/ksiega.png");
   --ico-quill: url("assets/stol/ikony/pioro.png");
@@ -105,7 +104,6 @@ body {
 /* ---------- ikony ---------- */
 
 .ico { display: inline-block; width: 1.25em; height: 1.25em; vertical-align: -0.28em; background: center / contain no-repeat; }
-#soundBtn { font-size: 0; width: 38px; background-image: var(--ico-cog), linear-gradient(rgba(255, 220, 160, 0.12), rgba(0, 0, 0, 0.35)), var(--tex-wood); background-size: 24px, auto, 260px; background-position: center; background-repeat: no-repeat, no-repeat, repeat; }
 #gmToolsBtn::before, #sheetBtn::before { content: ""; display: inline-block; width: 18px; height: 18px; margin-right: 6px; vertical-align: -3px; background: center / contain no-repeat; }
 #gmToolsBtn::before { background-image: var(--ico-crown); }
 #sheetBtn::before { background-image: var(--ico-book); }

@@ -81,6 +81,7 @@ export function openWindow(opts) {
     close() {
       if (ext) { const w = ext; ext = null; setHost(document); document.body.append(el); w.close(); }
       el.remove(); chip.remove(); open.delete(opts.id);
+      api.unwatch();
       if (opts.onClose) opts.onClose();
     },
     get minimized() { return el.hidden; },
@@ -107,6 +108,18 @@ export function openWindow(opts) {
     bar.addEventListener("pointermove", move);
     bar.addEventListener("pointerup", up);
   });
+
+  // zmiana rozmiaru strony (mniejsze okno przeglądarki, ustawienia): okno zostaje w zasięgu
+  const keepIn = () => {
+    if (ext) return;
+    const vw = innerWidth / uiZoom(), vh = innerHeight / uiZoom(), w = Math.min(el.offsetWidth || parseFloat(el.style.width), vw - 20);
+    if (el.offsetWidth > vw - 20) el.style.width = w + "px";
+    if (el.offsetHeight > vh - 20) el.style.height = vh - 20 + "px";
+    el.style.left = Math.max(10, Math.min(vw - w - 10, parseFloat(el.style.left) || 0)) + "px";
+    el.style.top = Math.max(0, Math.min(vh - (el.offsetHeight || 60) - 10, parseFloat(el.style.top) || 0)) + "px";
+  };
+  addEventListener("uizoom", keepIn);
+  api.unwatch = () => removeEventListener("uizoom", keepIn);
 
   api.setTitle(opts.title);
   api.front();
