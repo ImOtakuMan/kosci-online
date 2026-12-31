@@ -80,6 +80,22 @@ Wyniki losuje przeglądarka, a reguły bazy pilnują, kto co czyta. Rozstrzygani
 - Prywatne wiadomości: GM pisze do jednego albo kilku graczy, gracz tylko do GM. Prawy przycisk na portrecie → „Wyślij prywatną wiadomość”. Nowa wiadomość daje cichy dźwięk i kopertę z licznikiem przy portrecie nadawcy.
 - Każdy czyta tylko swoją skrzynkę (`inbox/{uid}`), pilnują tego reguły bazy.
 
+## Mapa taktyczna
+
+Mapa z polami (domyślnie jedno pole to 2 m) otwiera się w osobnym oknie przyciskiem „Mapa”. Strzałką na pasku okna każde okno (mapę, kartę, czary, notatki) można wyciągnąć poza przeglądarkę, na przykład na drugi monitor; zamknięcie albo ponowne kliknięcie strzałki wkłada je z powrotem. Strona ze stołem musi pozostać otwarta.
+
+**Mistrz Gry** ma bibliotekę map na swoim koncie (wspólną dla wszystkich jego kampanii) i edytor:
+
+- **Teren:** 24 bezszwowe tekstury (przyroda, woda, podłogi, dachy) malowane pędzlem, prostokątem albo wypełnieniem. Granice naturalnych terenów mieszają się same, podłogi mają równe krawędzie. Trudny teren kosztuje 2 pola ruchu.
+- **Ściany:** mur, ściana drewniana i murek linią albo całym pokojem; drzwi, okna i kraty na krawędzi pola.
+- **Obiekty:** drzewa, meble, podziemia i miasto; obracanie (R), skala, odbicie, kolejność.
+- **Pionki:** postacie graczy (portret i Szybkość z karty), wrogowie i BN z automatyczną numeracją; rozmiar, kolor, ukrycie, pokonany.
+- **Mgła wojny:** odsłanianie pędzlem albo prostokątem i samo odsłanianie tego, co widzą postacie po ruchu (ściany i zamknięte drzwi zasłaniają).
+- **Ruch:** pionki przesuwa tylko Mistrz Gry. Zaznaczony pionek pokazuje zasięg Chodu i Biegu, a przeciąganie liczy pola i metry. Kliknięcie drzwi je otwiera albo zamyka.
+- Ctrl+Z i Ctrl+Y cofają i ponawiają, cyfry 1–7 zmieniają narzędzie, kółko przybliża, prawy przycisk przesuwa mapę.
+
+**Gracze** widzą mapę dopiero po „Pokaż graczom”: mogą ją przesuwać, przybliżać, mierzyć miarką i sprawdzać zasięg postaci. Do bazy, którą czytają (`lobbies/{kod}/map`), trafiają tylko odsłonięte pola, bez ukrytych pionków i bez Szybkości wrogów.
+
 ## Mistrz Gry
 
 - Widzi i edytuje karty wszystkich postaci w kampanii (cechy, ekwipunek, PD…).
@@ -141,6 +157,7 @@ Nowy system to nowy moduł z tymi samymi funkcjami (`blank`, `normalize`, `deriv
 | `js/table.js`, `js/tables.js` | stół (canvas) i jego wyglądy |
 | `js/systems/*` | zasady systemów RPG |
 | `js/ui/sheet.js`, `js/ui/window.js`, `js/ui/test-dialog.js` | karta postaci, okna pływające, okno testu |
+| `js/map/*`, `js/ui/map-window.js`, `mapa.css` | mapa taktyczna: katalog kafli i obiektów, model (ruch, wzrok, wersja dla graczy), rysowanie, zapis, okno edytora |
 | pozostałe `js/ui/*` | postać, karty graczy, tacka z kośćmi, kronika, skórki |
 | `js/app.js` | przełączanie widoków i łączenie modułów |
 

@@ -279,7 +279,7 @@ export function createSheet(opts) {
 
   function fillFields(scope) {
     scope.querySelectorAll("[data-path]").forEach((el) => {
-      if (el === document.activeElement) return;
+      if (el === root.ownerDocument.activeElement) return;
       const p = el.dataset.path;
       const v = p === "@name" ? rec.name : get(rec.data, p);
       const s = v === undefined || v === null ? "" : String(v);
@@ -303,7 +303,7 @@ export function createSheet(opts) {
     for (const [p, v] of Object.entries(dirty)) { if (p === "@name") rec.name = v; else set(rec.data, p, v); }
     portrait.src = opts.portraitURL(rec.portrait);
     for (const name of Object.keys(lists)) {
-      if (lists[name].len !== rec.data[name].length || !root.contains(document.activeElement)) renderList(name);
+      if (lists[name].len !== rec.data[name].length || !root.contains(root.ownerDocument.activeElement)) renderList(name);
     }
     fillFields(root);
     if (mageIn) mageIn.checked = !!rec.data.info.mage;

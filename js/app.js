@@ -12,7 +12,7 @@ import { TABLES, tableById, paintTable, textureReady, loadTexture } from "./tabl
 import { system } from "./systems/index.js";
 import { ensureAudio, getSettings, setSettings, luckySound, unluckySound, messageSound, turnSound, pageSound, joinSound, wheelSound, burnSound } from "./sound.js";
 import { portraitURL } from "./portraits.js";
-import { h, $, toast, confirmBox, popMenu, crownSVG, ico } from "./ui/dom.js";
+import { h, hostDoc, $, toast, confirmBox, popMenu, crownSVG, ico } from "./ui/dom.js";
 import { askCharacter, charTile } from "./ui/character.js";
 import { playerCard, sortedMembers, setPlayerActions } from "./ui/players.js";
 import { createTray } from "./ui/tray.js";
@@ -22,6 +22,7 @@ import { openWindow, getWindow, closeAllWindows } from "./ui/window.js";
 import { createSheet } from "./ui/sheet.js";
 import { openTestDialog, MODES, signed } from "./ui/test-dialog.js";
 import { openSpells } from "./ui/spells.js";
+import { openMapWindow } from "./ui/map-window.js";
 import * as W from "./systems/wfrp4.js";
 import { Messages, nameOf } from "./messages.js";
 import { createComms } from "./ui/comms.js";
@@ -368,6 +369,7 @@ function closeSession() {
   lastGM = null;
   groupDefs.clear();
   closeAllWindows();
+  mapShown = null;
   rolls = null;
   session = null;
   sessionBuilt = false;
@@ -414,6 +416,8 @@ function wireSession() {
     if (lastStarSeen !== undefined && sign && sign.n !== lastStarSeen && comms) comms.system("Nad światem rozbłysnął znak: " + sign.name + ".", "session");
     lastStarSeen = sign ? sign.n : 0;
   });
+  s.addEventListener("map", (e) => { if (s === session) onMap(e.detail); });
+  s.addEventListener("gmchange", () => { if (getWindow("map")) getWindow("map").close(); }); // okno GM i gracza to dwa różne widoki
   s.addEventListener("ambient", (e) => {
     if (s !== session) return;
     ambient.set(e.detail);
@@ -557,7 +561,7 @@ async function changeCampaignCharacter() {
       h("button", { type: "button", class: "btn", onclick: async () => { dlg.close(); const c = await createLibraryCharacter(); if (c) pick(c); } }, "+ Nowa postać"),
       h("button", { type: "button", class: "btn", onclick: () => dlg.close() }, "Anuluj")));
   dlg.addEventListener("close", () => dlg.remove());
-  document.body.append(dlg);
+  hostDoc().body.append(dlg);
   dlg.showModal();
 }
 
@@ -721,6 +725,21 @@ async function doTest(t, o, req = null, extra = {}) {
   }
 }
 
+// ---------- mapa ----------
+// Mistrz Gry ma przycisk zawsze, gracz wtedy, gdy mapa leży na stole.
+let mapShown = null;
+function renderMapBtn() {
+  const on = !!session.map;
+  $("mapBtn").hidden = !session.isGM && !on;
+  $("mapBtn").classList.toggle("lit", on);
+}
+function onMap(m) {
+  renderMapBtn();
+  const id = m ? m.id : null;
+  if (id && id !== mapShown && !session.isGM && view === "session") { pageSound(); toast("Mistrz Gry wyłożył mapę „" + m.name + "”. Otwórz ją przyciskiem „Mapa”."); }
+  mapShown = id;
+}
+
 // ---------- czary (postać z polem „Mag” na karcie) ----------
 // Przycisk „Czary” pokazuje się, gdy na własnej karcie w kampanii zaznaczone jest pole „Mag”.
 let mageUnsub = null;
@@ -789,7 +808,7 @@ async function rerollTest(roll) {
       h("button", { type: "button", class: "btn primary", disabled: fortune > 0 ? null : true, onclick: () => go(true) },
         "Za Punkt Szczęścia (masz " + fortune + ")")));
   dlg.addEventListener("close", () => dlg.remove());
-  document.body.append(dlg);
+  hostDoc().body.append(dlg);
   dlg.showModal();
 }
 
@@ -1156,6 +1175,7 @@ function renderSeats() {
   $("endBtn").hidden = !session.isGM;
   $("tableBtn").hidden = !session.isGM;
   $("gmToolsBtn").hidden = !session.isGM;
+  renderMapBtn();
   $("sheetBtn").hidden = !!(session.me && session.me.noChar) && !session.isGM;
   const notice = $("gmNoticeTable");
   notice.hidden = !gmNotice(notice);
@@ -1295,7 +1315,7 @@ function openWoundsDialog(uid, m) {
   const upd = () => { const x = wounds && wounds.get(uid); if (x) dlg.querySelector(".hp-title").textContent = "Żywotność: " + (m.char || m.player) + " — " + x.cur + " / " + x.max; };
   wounds.addEventListener("change", upd);
   dlg.addEventListener("close", () => { if (wounds) wounds.removeEventListener("change", upd); dlg.remove(); });
-  document.body.append(dlg);
+  hostDoc().body.append(dlg);
   upd();
   dlg.showModal();
 }
@@ -1377,7 +1397,7 @@ function openSettings() {
       h("button", { type: "button", class: "btn", onclick: () => { ensureAudio(); burnSound(6.6); } }, "Posłuchaj: wypalanie znaku"),
       h("button", { type: "button", class: "btn primary", onclick: () => dlg.close() }, "Gotowe")));
   dlg.addEventListener("close", () => dlg.remove());
-  document.body.append(dlg);
+  hostDoc().body.append(dlg);
   dlg.showModal();
 }
 
@@ -1419,6 +1439,7 @@ $("lockBtn").addEventListener("click", () => {
     .then(() => toast(on ? "Zablokowano rzuty graczy. Ty nadal możesz rzucać." : "Gracze mogą znowu rzucać."))
     .catch((e) => toast(e.message, "err"));
 });
+$("mapBtn").addEventListener("click", () => { if (session) { pageSound(); openMapWindow({ fb, session }); } });
 $("spellsBtn").addEventListener("click", () => {
   if (!session) return;
   pageSound();
@@ -1458,7 +1479,7 @@ $("tableBtn").addEventListener("click", () => {
     tablePicker(() => dlg.close()),
     h("div", { class: "row end" }, h("button", { type: "button", class: "btn", onclick: () => dlg.close() }, "Zamknij")));
   dlg.addEventListener("close", () => dlg.remove());
-  document.body.append(dlg);
+  hostDoc().body.append(dlg);
   dlg.showModal();
 });
 

@@ -2,7 +2,7 @@
 // własny modyfikator dla GM, tryb rzutu i bieżąca wartość końcowa.
 // Ten sam formularz służy GM do zlecenia testu (wtedy GM ustala trudność i tryb, a gracz tylko rzuca).
 
-import { h } from "./dom.js";
+import { h, hostDoc } from "./dom.js";
 import * as W from "../systems/wfrp4.js";
 
 export const MODES = {
@@ -95,7 +95,7 @@ export function openTestDialog(opts) {
         opts.onSubmit({ diff: diff.get(), dm: dm(), mod: st.mod, target: target(), mode: mode.get() });
       } }, submitText)));
   dlg.addEventListener("close", () => dlg.remove());
-  document.body.append(dlg);
+  hostDoc().body.append(dlg);
   render();
   dlg.showModal();
   return dlg;

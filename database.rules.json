@@ -103,6 +103,14 @@
             "$other": { ".validate": false }
           }
         },
+        "map": {
+          ".read": "auth != null && root.child('lobbies').child($code).child('members').child(auth.uid).exists()",
+          ".write": "auth != null && root.child('lobbies').child($code).child('meta/gm').val() == auth.uid",
+          ".validate": "newData.hasChildren(['id', 'name', 'w', 'h', 'm', 't']) && newData.child('id').isString() && newData.child('id').val().length <= 40 && newData.child('name').isString() && newData.child('name').val().length <= 48 && newData.child('w').isNumber() && newData.child('w').val() <= 100 && newData.child('h').isNumber() && newData.child('h').val() <= 100 && newData.child('m').isNumber()",
+          "t": {
+            "$y": { ".validate": "newData.isString() && newData.val().length <= 100" }
+          }
+        },
         "rerollAsks": {
           ".read": "auth != null && root.child('lobbies').child($code).child('members').child(auth.uid).exists()",
           ".indexOn": ["ts"],

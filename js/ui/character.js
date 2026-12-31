@@ -2,7 +2,7 @@
 // nowej postaci i przy zmianie portretu. Rasy i portrety pochodzą z portraits.js,
 // więc nowe wpisy pojawiają się tu same.
 
-import { h } from "./dom.js";
+import { h, hostDoc } from "./dom.js";
 import { RACES, portraitURL, findPortrait, raceName } from "../portraits.js";
 
 // opts: { name, portrait, submitLabel, onSubmit({name, race, portrait}), onCancel }
@@ -77,7 +77,7 @@ export function askCharacter({ title, name, portrait, submitLabel }) {
     const finish = (v) => { if (done) return; done = true; dlg.close(); resolve(v); };
     dlg.append(h("h2", { text: title }), characterForm({ name, portrait, submitLabel, onSubmit: finish, onCancel: () => finish(null) }));
     dlg.addEventListener("close", () => { dlg.remove(); if (!done) { done = true; resolve(null); } });
-    document.body.append(dlg);
+    hostDoc().body.append(dlg);
     dlg.showModal();
   });
 }

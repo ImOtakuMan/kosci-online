@@ -1,6 +1,6 @@
 // Panel personalizacji kości: lista skórek, podgląd, rzut testowy (tylko lokalnie) i zapis.
 
-import { h } from "./dom.js";
+import { h, hostDoc } from "./dom.js";
 import { SKINS, skinById } from "../skins.js";
 import { drawDie, randomSeed } from "../dice.js";
 import { Table } from "../table.js";
@@ -37,7 +37,7 @@ export function openSkinPanel(opts) {
       h("button", { type: "button", class: "btn primary", onclick: () => { opts.onSave(picked); dlg.close(); } }, "Zapisz zestaw")));
 
   dlg.addEventListener("close", () => dlg.remove());
-  document.body.append(dlg);
+  hostDoc().body.append(dlg);
   dlg.showModal();
 
   const stage = new Table(canvas, { felt: true });
