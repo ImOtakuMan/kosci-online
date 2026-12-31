@@ -1,6 +1,6 @@
 // Narzędzia Mistrza Gry: test grupowy, test przeciwstawny i prywatne notatki kampanii.
 
-import { h, toast } from "./dom.js";
+import { h, hostDoc, toast } from "./dom.js";
 import * as W from "../systems/wfrp4.js";
 import { difficultyPicker, modePicker, signed } from "./test-dialog.js";
 import { openWindow, getWindow } from "./window.js";
@@ -125,7 +125,7 @@ function clampMod(v) {
 
 function show(dlg) {
   dlg.addEventListener("close", () => dlg.remove());
-  document.body.append(dlg);
+  hostDoc().body.append(dlg);
   dlg.showModal();
 }
 
@@ -179,7 +179,7 @@ function openNotes(fb, o) {
   unsub = fb.db.onValue(ref(""), (s) => {
     const v = s.val() || {};
     for (const [id] of NOTE_SECTIONS) {
-      if (document.activeElement === areas[id] || timers[id] && areas[id].value !== (v[id] || "")) continue;
+      if (areas[id].ownerDocument.activeElement === areas[id] || timers[id] && areas[id].value !== (v[id] || "")) continue;
       areas[id].value = v[id] || "";
     }
   }, () => { status.textContent = o.denied; });

@@ -30,6 +30,7 @@ export class Session extends EventTarget {
     this.locks = {}; // { all: true, u: { uid: true } } — blokady rzutów od GM
     this.star = null; // aktywny znak gwiezdny { n, ts, how }
     this.ambient = null; // nastroje dźwiękowe { a: { id, vol }, b: { id, vol } }
+    this.map = null; // mapa pokazana graczom (model.playerView)
     this.connected = false;
     this.loaded = { meta: false, members: false };
     this.unsubs = [];
@@ -120,6 +121,7 @@ export class Session extends EventTarget {
     on("locks", (s) => { this.locks = s.val() || {}; this.emit("change"); });
     on("astro/cur", (s) => { this.star = s.val(); this.emit("star", this.star); });
     on("ambient", (s) => { this.ambient = s.val(); this.emit("ambient", this.ambient); });
+    this.unsubs.push(db.onValue(this.ref("map"), (s) => { this.map = s.val(); this.emit("map", this.map); }, () => {}));
     on("sfx", (s) => { if (s.val()) this.emit("sfx", s.val()); });
     on("kicked/" + this.uid, (s) => { if (s.exists()) this.emit("kicked"); });
     const rq = db.query(this.ref("requests"), db.orderByChild("ts"), db.limitToLast(30));

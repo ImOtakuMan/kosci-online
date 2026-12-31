@@ -2,7 +2,7 @@
 // Dane: lobbies/{kod}/status/{uid} = { c: { klucz: liczba }, crit: { id: { name, loc, note, ts } } }.
 // Zmieniać może Mistrz Gry (każdemu) i gracz (sobie). Widzą wszyscy w kampanii.
 
-import { h, ico, toast } from "./dom.js";
+import { h, hostDoc, ico, toast } from "./dom.js";
 import { HIT_LOCATIONS } from "../systems/wfrp4.js";
 
 // [klucz, nazwa, czy się kumuluje, krótki opis, kolor zapasowej ikonki]
@@ -129,6 +129,6 @@ export function openStatusDialog(store, uid, name) {
   render();
   store.addEventListener("change", render);
   dlg.addEventListener("close", () => { store.removeEventListener("change", render); dlg.remove(); });
-  document.body.append(dlg);
+  hostDoc().body.append(dlg);
   dlg.showModal();
 }

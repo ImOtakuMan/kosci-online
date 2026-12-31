@@ -1,7 +1,7 @@
 // Panel komunikacji obok stołu: zakładki Rzuty, Czat, Prywatne i System.
 // Rzuty to dotychczasowa kronika (ol#history), reszta korzysta z messages.js.
 
-import { h, toast } from "./dom.js";
+import { h, hostDoc, toast } from "./dom.js";
 import { fmtTime } from "./history.js";
 import { nameOf, MAX_TEXT } from "../messages.js";
 import { portraitURL } from "../portraits.js";
@@ -171,7 +171,7 @@ export function createComms(root, opts) {
             .catch((e) => { err.textContent = e.message; err.hidden = false; });
         } }, "Wyślij")));
     dlg.addEventListener("close", () => dlg.remove());
-    document.body.append(dlg);
+    hostDoc().body.append(dlg);
     dlg.showModal();
     setTimeout(() => text.focus(), 0);
   }

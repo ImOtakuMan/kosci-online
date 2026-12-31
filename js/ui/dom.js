@@ -21,11 +21,18 @@ export function h(tag, attrs, ...children) {
   return el;
 }
 
+// Okno, w którym gracz ostatnio klikał: strona albo okno wyciągnięte poza przeglądarkę (window.js).
+// Dialogi i komunikaty pokazują się tam, a nie na stronie schowanej pod spodem.
+let host = document;
+export const setHost = (doc) => { host = doc || document; };
+export const hostDoc = () => (host.defaultView && !host.defaultView.closed ? host : (host = document));
+document.addEventListener("pointerdown", () => { host = document; }, true);
+
 export const $ = (id) => document.getElementById(id);
 
 let toastTimer = 0;
 export function toast(text, kind = "") {
-  const el = $("toast");
+  const el = hostDoc().getElementById("toast") || $("toast");
   el.textContent = text;
   el.className = "toast show " + kind;
   clearTimeout(toastTimer);
@@ -57,17 +64,21 @@ export function popMenu(anchor, items) {
       class: it.danger ? "danger" : "",
       onclick: () => { closeMenu(); it.onclick(); },
     }, it.icon ? ico(it.icon) : null, it.label)));
-  document.body.append(menu);
+  const doc = anchor.ownerDocument, view = doc.defaultView;
+  doc.body.append(menu);
+  openMenu = menu;
   const r = pageRect(anchor);
   const mw = menu.offsetWidth, mh = menu.offsetHeight;
-  const vw = innerWidth / uiZoom(), vh = innerHeight / uiZoom();
+  const vw = view.innerWidth / uiZoom(), vh = view.innerHeight / uiZoom();
   menu.style.left = Math.min(vw - mw - 8, Math.max(8, r.left + r.width / 2 - mw / 2)) + "px";
   menu.style.top = (r.bottom + mh + 8 < vh ? r.bottom + 6 : r.top - mh - 6) + "px";
-  setTimeout(() => addEventListener("pointerdown", outside, { once: true }), 0);
-  function outside(e) { if (!menu.contains(e.target)) closeMenu(); else addEventListener("pointerdown", outside, { once: true }); }
+  setTimeout(() => view.addEventListener("pointerdown", outside, { once: true }), 0);
+  function outside(e) { if (!menu.contains(e.target)) closeMenu(); else view.addEventListener("pointerdown", outside, { once: true }); }
 }
 
+let openMenu = null;
 export function closeMenu() {
+  if (openMenu) { openMenu.remove(); openMenu = null; }
   document.querySelectorAll(".pop-menu").forEach((m) => m.remove());
 }
 
@@ -79,7 +90,7 @@ export function confirmBox(text, okLabel = "Tak") {
         h("button", { type: "button", class: "btn", onclick: () => { dlg.close(); resolve(false); } }, "Anuluj"),
         h("button", { type: "button", class: "btn primary", onclick: () => { dlg.close(); resolve(true); } }, okLabel)));
     dlg.addEventListener("close", () => { dlg.remove(); resolve(false); });
-    document.body.append(dlg);
+    hostDoc().body.append(dlg);
     dlg.showModal();
   });
 }
